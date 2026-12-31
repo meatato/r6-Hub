@@ -1,7 +1,7 @@
 
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {OPERATORS,MAPS,CHALLENGE_POOL,RANKS,OP_EXTRA,WEAPONS,ATTACHMENTS,GUIDES,QUIZ,NEWS_FALLBACK} from './data'
+import {OPERATORS,MAPS,MAPS_ALL,CHALLENGE_POOL,RANKS,OP_EXTRA,WEAPONS,ATTACHMENTS,GUIDES,QUIZ,NEWS_FALLBACK} from './data'
 // Live stats config: leave empty until a stats.cc publishable key (scc_pub_...) is approved for this origin.
 const STATSCC_PUBLISHABLE_KEY = ''; // e.g. 'scc_pub_...' — publishable keys are origin-locked & read-only, safe in browser
 const STATSCC_BASE = 'https://api.stats.cc/siege';
@@ -241,69 +241,149 @@ function Operators(){
 }
 
 function Maps(){
- const [mi,setMi]=useState(0); const [site,setSite]=useState(MAPS[0].sites[0]); const [sideTab,setSideTab]=useState<'Attack'|'Defence'>('Attack');
- const [note,setNote]=useState(''); const [saved,setSaved]=useState<any[]>(()=>load('sh_strats',[]))
- const [title,setTitle]=useState('')
- const [markers,setMarkers]=useState<any[]>(()=>load('sh_markers',[]))
- const [dragId,setDragId]=useState<string|null>(null)
- const [comp,setComp]=useState<string[]>(()=>load('sh_mapcomp',[]))
- useEffect(()=>save('sh_strats',saved),[saved]); useEffect(()=>save('sh_markers',markers),[markers]); useEffect(()=>save('sh_mapcomp',comp),[comp])
- const m=MAPS[mi]
- const mapMarkers=markers.filter(x=>x.map===m.name&&x.site===site)
+ const ALL:any[]=(MAPS_ALL||[]) as any[];
+ const [cat,setCat]=useState<string>('All');
+ const [modeF,setModeF]=useState<string>('All modes');
+ const [q,setQ]=useState('');
+ const [sortAZ,setSortAZ]=useState(true);
+ const [onlyFav,setOnlyFav]=useState(false);
+ const [favs,setFavs]=useState<string[]>(()=>load('sh_mapfavs',[]));
+ useEffect(()=>save('sh_mapfavs',favs),[favs]);
+ const [selId,setSelId]=useState<string>(()=>{ const st=load('sh_selmap',''); return (ALL.find((m:any)=>m.id===st)||ALL[0])?.id||'' });
+ useEffect(()=>{ if(selId) save('sh_selmap',selId) },[selId]);
+ const [site,setSite]=useState('');
+ const [sideTab,setSideTab]=useState<'Attack'|'Defence'>('Attack');
+ const [floor,setFloor]=useState(0);
+ const [zoom,setZoom]=useState(1);
+ const [note,setNote]=useState(''); const [saved,setSaved]=useState<any[]>(()=>load('sh_strats',[]));
+ const [title,setTitle]=useState('');
+ const [markers,setMarkers]=useState<any[]>(()=>load('sh_markers',[]));
+ const [dragId,setDragId]=useState<string|null>(null);
+ const [comp,setComp]=useState<string[]>(()=>load('sh_mapcomp',[]));
+ useEffect(()=>save('sh_strats',saved),[saved]); useEffect(()=>save('sh_markers',markers),[markers]); useEffect(()=>save('sh_mapcomp',comp),[comp]);
+ const m:any = ALL.find((x:any)=>x.id===selId) || ALL[0];
+ const curSite = (m?.sites||[]).includes(site) ? site : (m?.sites?.[0]||'—');
+ const toggleFav=(id:string)=>setFavs(favs.includes(id)?favs.filter(x=>x!==id):[...favs,id]);
+ const openMap=(mm:any)=>{ setSelId(mm.id); setSite(mm.sites?.[0]||''); setFloor(0); setZoom(1); pushRecent('map', mm.name) };
+ const modesList = ['All modes','Ranked','Unranked','Quick Match','Team Deathmatch'];
+ let filtered = ALL.slice();
+ if(cat==='Competitive') filtered=filtered.filter((x:any)=>x.cat==='Competitive');
+ else if(cat==='Other') filtered=filtered.filter((x:any)=>x.cat==='Other');
+ else if(cat==='Legacy') filtered=filtered.filter((x:any)=>x.cat==='Legacy');
+ else if(cat==='Favourites') filtered=filtered.filter((x:any)=>favs.includes(x.id));
+ if(modeF!=='All modes') filtered=filtered.filter((x:any)=>(x.modes||[]).includes(modeF));
+ if(onlyFav) filtered=filtered.filter((x:any)=>favs.includes(x.id));
+ if(q.trim()){ const t=q.trim().toLowerCase(); filtered=filtered.filter((x:any)=>(x.name+' '+x.location+' '+(x.sites||[]).join(' ')+' '+(x.callouts||[]).join(' ')).toLowerCase().includes(t)) }
+ filtered.sort((a:any,b:any)=> sortAZ ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name));
+ const mapMarkers=markers.filter((x:any)=>x.map===m?.name&&x.site===curSite);
  const addMarker=(e:any)=>{
-   const r=e.currentTarget.getBoundingClientRect(); const x=Math.round((e.clientX-r.left)/r.width*100), y=Math.round((e.clientY-r.top)/r.height*100)
-   setMarkers([...markers,{id:'k'+Date.now(),map:m.name,site,x,y,side:sideTab,label:sideTab==='Attack'?'⚔':'🛡'}])
+   const el=e.currentTarget; const r=el.getBoundingClientRect(); const x=Math.round((e.clientX-r.left)/r.width*100), y=Math.round((e.clientY-r.top)/r.height*100)
+   setMarkers([...markers,{id:'k'+Date.now(),map:m.name,site:curSite,x,y,side:sideTab,label:sideTab==='Attack'?'⚔':'🛡'}])
  }
  const onMove=(e:any)=>{
    if(!dragId) return
    const box=e.currentTarget; const r=box.getBoundingClientRect()
    const x=Math.min(97,Math.max(3,Math.round((e.clientX-r.left)/r.width*100))), y=Math.min(95,Math.max(5,Math.round((e.clientY-r.top)/r.height*100)))
-   setMarkers(markers.map(mk=>mk.id===dragId?{...mk,x,y}:mk))
+   setMarkers(markers.map((mk:any)=>mk.id===dragId?{...mk,x,y}:mk))
  }
- const add=()=>{if(!note.trim())return toast('Write a strategy note first'); setSaved([{title:title||m.name+' — '+site,map:m.name,site,side:sideTab,note,when:new Date().toLocaleDateString(),markers:markers.filter(x=>x.map===m.name&&x.site===site).length},...saved]); setNote('')}
- const toggleComp=(name:string)=>setComp(comp.includes(name)?comp.filter(x=>x!==name):comp.length>=5?comp:[...comp,name])
- const siteIdx=m.sites.indexOf(site)
+ const add=()=>{if(!note.trim())return toast('Write a strategy note first'); setSaved([{title:title||m.name+' — '+curSite,map:m.name,site:curSite,side:sideTab,note,when:new Date().toLocaleDateString(),markers:markers.filter((x:any)=>x.map===m.name&&x.site===curSite).length},...saved]); setNote('')}
+ const toggleComp=(name:string)=>setComp(comp.includes(name)?comp.filter((x:string)=>x!==name):comp.length>=5?comp:[...comp,name]);
+ const siteIdx=Math.max(0,(m?.sites||[]).indexOf(curSite));
+ const floorsArr:string[] = m?.floors||['Ground'];
+ const floorName = floorsArr[Math.min(floor,floorsArr.length-1)]||'Ground';
+ const catBadge=(c:string)=> c==='Competitive'?'#14532d':c==='Legacy'?'#7f1d1d':'#713f12';
+ if(!m) return <div className="card empty"><b>No maps loaded</b><p className="small">Map data failed to load on this device — reload the page.</p></div>;
  return <>
-  <div className="tabs">{MAPS.map((x,i)=><button key={x.name} className={mi===i?'tab active':'tab'} onClick={()=>{setMi(i);setSite(x.sites[0])}}>{x.name}</button>)}</div>
-  <div className="card"><h3 style={{fontSize:28}}>{m.name}</h3><div className="label">Objective sites</div>
-   <div className="tabs">{m.sites.map(s=><button key={s} className={site===s?'tab active':'tab'} onClick={()=>setSite(s)}>{s}</button>)}</div>
-   <div className="tabs"><button className={sideTab==='Attack'?'tab active':'tab'} onClick={()=>setSideTab('Attack')}>⚔ Attack</button><button className={sideTab==='Defence'?'tab active':'tab'} onClick={()=>setSideTab('Defence')}>🛡 Defence</button></div>
+  <div className="card hero">
+   <h3 style={{fontSize:28,margin:'2px 0'}}>🗺 Map Hub — complete database</h3>
+   <p className="small">{ALL.length} maps · {ALL.filter((x:any)=>x.cat==='Competitive').length} competitive (ranked pool) · {ALL.filter((x:any)=>x.cat==='Other').length} other playable · {ALL.filter((x:any)=>x.cat==='Legacy').length} legacy/removed. Click any card for its full profile, floor schematic and tactical board.</p>
+   <div className="grid g3 mt16">
+    <label className="small">Search maps<input className="inp" placeholder="Search name, site or callout… e.g. Oregon, Tower" value={q} onChange={e=>setQ(e.target.value)}/></label>
+    <label className="small">Game mode<select className="inp" value={modeF} onChange={e=>setModeF(e.target.value)}>{modesList.map(x=><option key={x}>{x}</option>)}</select></label>
+    <label className="small">Sort<select className="inp" value={sortAZ?'az':'za'} onChange={e=>setSortAZ(e.target.value==='az')}><option value="az">Name A → Z</option><option value="za">Name Z → A</option></select></label>
+   </div>
+   <div className="tabs">
+    {[['All','All Maps'],['Competitive','Competitive Maps'],['Other','Other Playable Maps'],['Legacy','Legacy / Removed Maps'],['Favourites','★ Favourites']].map(([k,l]:any)=><button key={k} className={cat===k?'tab active':'tab'} onClick={()=>setCat(k)}>{l} ({k==='All'?ALL.length:k==='Favourites'?favs.length:ALL.filter((x:any)=>x.cat===k).length})</button>)}
+    <button className={onlyFav?'tab active':'tab'} onClick={()=>setOnlyFav(!onlyFav)}>★ Favourites only</button>
+   </div>
+   <p className="small">{filtered.length} map(s) shown{favs.length?' · '+favs.length+' favourited':''}</p>
+  </div>
 
-   <h3 style={{marginTop:6}}>Tactical Board — {site}</h3>
-   <p className="small">Click anywhere to drop a {sideTab==='Attack'?'⚔ attacking':'🛡 defending'} marker. Drag markers to move them. Click a marker again to remove it. Markers are saved per map + site.</p>
-   <div className="layoutmap" onClick={addMarker} onMouseMove={onMove} onMouseUp={()=>setDragId(null)} onMouseLeave={()=>setDragId(null)}
+  {filtered.length===0 && <div className="card empty mt16"><div style={{fontSize:36}}>🗺</div><b>No maps match your filters</b><p className="small">Try clearing the search or choosing a different category/mode.</p><button className="btn mt10" onClick={()=>{setQ('');setCat('All');setModeF('All modes');setOnlyFav(false)}}>Clear filters</button></div>}
+
+  <div className="grid g2 mt16">
+   {filtered.map((x:any)=>(
+    <div key={x.id} className="card" style={{borderColor:selId===x.id?'#ff7a1a':'',cursor:'pointer'}} onClick={()=>openMap(x)}>
+     <div className="row" style={{justifyContent:'space-between',alignItems:'flex-start'}}><div><h3 style={{fontSize:24,margin:0}}>{x.name}</h3><div className="small">{x.location} · {x.released}</div></div><button className="btn sec" style={{padding:'6px 10px'}} onClick={e=>{e.stopPropagation();toggleFav(x.id)}} title="Favourite map">{favs.includes(x.id)?'★ Faved':'☆ Fav'}</button></div>
+     <div className="row mt8"><span className="badge" style={{background:catBadge(x.cat)+'66'}}>{x.cat==='Competitive'?'Competitive / Ranked pool':x.cat==='Legacy'?'Legacy / Removed':'Other Playable'}</span>{(x.modes||[]).slice(0,3).map((md:string)=><span key={md} className="badge">{md}</span>)}</div>
+     <p className="small" style={{marginTop:8}}>{x.desc}</p>
+     <div className="small" style={{marginTop:6}}><b style={{color:'#fff'}}>Sites:</b> {(x.sites||[]).join(' · ')}</div>
+     <div className="small"><b style={{color:'#fff'}}>Floors:</b> {(x.floors||[]).join(' · ')}</div>
+     <button className="btn mt10" onClick={e=>{e.stopPropagation();openMap(x)}}>{selId===x.id?'▼ Profile open below':'Open profile →'}</button>
+    </div>))}
+  </div>
+
+  <div className="card mt16" id="map-profile">
+   <div className="row" style={{justifyContent:'space-between',alignItems:'flex-start'}}>
+    <div><div className="label">{m.cat==='Competitive'?'Competitive Map':m.cat==='Legacy'?'Legacy / Removed Map':'Other Playable Map'} · {m.location}</div><h3 style={{fontSize:32,margin:'2px 0'}}>{m.name}</h3><div className="small">Released: {m.released}</div></div>
+    <button className="btn sec" onClick={()=>toggleFav(m.id)}>{favs.includes(m.id)?'★ Favourited':'☆ Favourite this map'}</button>
+   </div>
+   <p style={{lineHeight:1.7,marginTop:10}}>{m.desc}</p>
+   <div className="row mt8">{(m.modes||[]).map((md:string)=><span key={md} className="badge">{md}</span>)}<span className="pill">{(m.floors||[]).length} floor(s)</span></div>
+   {m.note&&<p className="small" style={{marginTop:8,color:'#facc15'}}>⚠ {m.note}</p>}
+
+   <h3 style={{marginTop:18}}>Bomb sites &amp; callouts</h3>
+   <div className="tabs">{(m.sites||[]).map((s:string)=><button key={s} className={curSite===s?'tab active':'tab'} onClick={()=>setSite(s)}>{s}</button>)}</div>
+   <div className="row">{(m.callouts||[]).map((c:string)=><span key={c} className="badge">{c}</span>)}</div>
+   <p className="small mt8">Selected site: <b style={{color:'#fff'}}>{curSite}</b></p>
+
+   <h3 style={{marginTop:18}}>Interactive floor schematic — {floorName}</h3>
+   <p className="small">Schematic overview (not an official floor plan — room shapes are illustrative). Switch floors, zoom, and click the board to drop your own Attack/Defence markers for the selected site. Official layouts: verify in-game / Ubisoft map guides.</p>
+   <div className="tabs">{floorsArr.map((f:string,i:number)=><button key={f} className={floor===i?'tab active':'tab'} onClick={()=>{setFloor(i);setZoom(1)}}>{f}</button>)}
+    <button className="btn sec" onClick={()=>setZoom(Math.max(0.6,+(zoom-0.2).toFixed(1)))}>− Zoom</button><span className="small">{Math.round(zoom*100)}%</span><button className="btn sec" onClick={()=>setZoom(Math.min(2.5,+(zoom+0.2).toFixed(1)))}>+ Zoom</button></div>
+   <div className="tabs"><button className={sideTab==='Attack'?'tab active':'tab'} onClick={()=>setSideTab('Attack')}>⚔ Attack</button><button className={sideTab==='Defence'?'tab active':'tab'} onClick={()=>setSideTab('Defence')}>🛡 Defence</button></div>
+   <div style={{overflow:'auto',borderRadius:16}}>
+   <div className="layoutmap" style={{transform:'scale('+zoom+')',transformOrigin:'top left',minWidth:'100%'}} onClick={addMarker} onMouseMove={onMove} onMouseUp={()=>setDragId(null)} onMouseLeave={()=>setDragId(null)}
      onTouchMove={(e:any)=>{if(dragId){const t=e.touches[0]; onMove({clientX:t.clientX,clientY:t.clientY,currentTarget:e.currentTarget})}}} onTouchEnd={()=>setDragId(null)}>
-    <div className="sitezone" style={{left:(12+siteIdx*26)+'%',top:'28%',width:'24%',height:'42%'}}><span className="small" style={{position:'absolute',top:6,left:8,color:'#ffb9c0'}}>{site}</span></div>
-    <div style={{position:'absolute',left:'4%',top:'8%'}} className="small">⬆ NORTH</div>
-    {mapMarkers.map(mk=>(
+    <div className="sitezone" style={{left:(12+siteIdx*24)+'%',top:'26%',width:'24%',height:'44%'}}><span className="small" style={{position:'absolute',top:6,left:8,color:'#ffb9c0'}}>{curSite}</span></div>
+    <div style={{position:'absolute',left:'4%',top:'8%'}} className="small">⬆ NORTH · {floorName}</div>
+    <div style={{position:'absolute',left:'4%',bottom:'8%'}} className="small">Callouts: {(m.callouts||[]).slice(0,3).join(' · ')}</div>
+    {mapMarkers.map((mk:any)=>(
      <div key={mk.id} className="marker" style={{left:mk.x+'%',top:mk.y+'%',background:mk.side==='Attack'?'#ff7a1a':'#2563eb'}}
        onMouseDown={e=>{e.stopPropagation();setDragId(mk.id)}}
-       onClick={e=>{e.stopPropagation(); if(!dragId) setMarkers(markers.filter(x=>x.id!==mk.id))}}
-       title={mk.side+' marker (click to remove if not dragging)'}>{mk.label}</div>))}
-   </div>
-   <div className="row mt8"><span className="small">{mapMarkers.length} marker(s) on this site</span>
-    <button className="btn sec btnmd" onClick={()=>setMarkers(markers.filter(x=>!(x.map===m.name&&x.site===site)))}>Clear site markers</button></div>
+       onClick={e=>{e.stopPropagation(); if(!dragId) setMarkers(markers.filter((x:any)=>x.id!==mk.id))}}
+       title={mk.side+' marker'}>{mk.label}</div>))}
+   </div></div>
+   <div className="row mt8"><span className="small">{mapMarkers.length} marker(s) on {curSite}</span>
+    <button className="btn sec btnmd" onClick={()=>setMarkers(markers.filter((x:any)=>!(x.map===m.name&&x.site===curSite)))}>Clear site markers</button></div>
 
-   <p style={{lineHeight:1.7,marginTop:14}}>{sideTab==='Attack'?m.attack:m.defence}</p>
-   <p className="small">Selected site: <b style={{color:'#fff'}}>{site}</b></p>
+   <div className="grid g2 mt16">
+    <div className="card"><h3>⚔ Attacker strategy</h3><p style={{lineHeight:1.7}}>{m.attack}</p></div>
+    <div className="card"><h3>🛡 Defender strategy</h3><p style={{lineHeight:1.7}}>{m.defence}</p></div>
+   </div>
    <div className="grid g2 mt10">
-    <div className="card"><div className="label">Recommended attackers</div>{m.opsA.map(o=><div key={o} className="match"><span>{o}</span><span className="row"><span className="badge">{OPERATORS.find(x=>x.name===o)?.ability||''}</span><button className={'btn '+(comp.includes(o)?'':'sec')} style={{padding:'6px 10px'}} onClick={()=>toggleComp(o)}>{comp.includes(o)?'✓ In comp':'+ Comp'}</button></span></div>)}</div>
-    <div className="card"><div className="label">Recommended defenders</div>{m.opsD.map(o=><div key={o} className="match"><span>{o}</span><span className="row"><span className="badge">{OPERATORS.find(x=>x.name===o)?.ability||''}</span><button className={'btn '+(comp.includes(o)?'':'sec')} style={{padding:'6px 10px'}} onClick={()=>toggleComp(o)}>{comp.includes(o)?'✓ In comp':'+ Comp'}</button></span></div>)}</div>
+    <div className="card"><div className="label">Recommended attackers</div>{(m.opsA||[]).map((o:string)=><div key={o} className="match"><span>{o}</span><span className="row"><span className="badge">{OPERATORS.find((x:any)=>x.name===o)?.ability||''}</span><button className={'btn '+(comp.includes(o)?'':'sec')} style={{padding:'6px 10px'}} onClick={()=>toggleComp(o)}>{comp.includes(o)?'✓ In comp':'+ Comp'}</button></span></div>)}</div>
+    <div className="card"><div className="label">Recommended defenders</div>{(m.opsD||[]).map((o:string)=><div key={o} className="match"><span>{o}</span><span className="row"><span className="badge">{OPERATORS.find((x:any)=>x.name===o)?.ability||''}</span><button className={'btn '+(comp.includes(o)?'':'sec')} style={{padding:'6px 10px'}} onClick={()=>toggleComp(o)}>{comp.includes(o)?'✓ In comp':'+ Comp'}</button></span></div>)}</div>
    </div>
    <div className="card" style={{marginTop:12,borderColor:'#ff7a1a66'}}><h3>🏗 Team Composition ({comp.length}/5) — {sideTab}</h3>
-    {comp.length?comp.map((o,i)=><div key={o} className="match"><span><b>#{i+1} {o}</b> <span className="small">· {OPERATORS.find(x=>x.name===o)?.side} · {(OP_EXTRA[OPERATORS.find(x=>x.name===o)?.id||'']||{}).gadgets||''}</span></span><button className="btn sec btnsm" onClick={()=>toggleComp(o)}>Remove</button></div>):<p className="small">Add recommended operators above to build a 5-operator comp for this site.</p>}
+    {comp.length?comp.map((o:string,i:number)=><div key={o} className="match"><span><b>#{i+1} {o}</b> <span className="small">· {OPERATORS.find((x:any)=>x.name===o)?.side} · {(OP_EXTRA[OPERATORS.find((x:any)=>x.name===o)?.id||'']||{}).gadgets||''}</span></span><button className="btn sec btnsm" onClick={()=>toggleComp(o)}>Remove</button></div>):<p className="small">Add recommended operators above to build a 5-operator comp for this site.</p>}
     {comp.length===5&&<p className="small" style={{color:'#4ade80'}}>✓ Full 5-operator composition ready — now save the strategy below.</p>}
+   </div>
+   <div className="grid g2 mt10">
+    <div className="card"><div className="label">🌱 Beginner tips</div><p className="small" style={{lineHeight:1.7}}>{m.tipsB}</p></div>
+    <div className="card"><div className="label">🚀 Advanced tips</div><p className="small" style={{lineHeight:1.7}}>{m.tipsA}</p></div>
    </div>
    <h3 style={{marginTop:18}}>Save your own strategy</h3>
    <input className="inp" placeholder="Strategy title (optional)" value={title} onChange={e=>setTitle(e.target.value)}/>
    <textarea className="inp" rows={3} placeholder="Your callouts, utility usage, plant spots…" value={note} onChange={e=>setNote(e.target.value)}/>
    <button className="btn mt10" onClick={add}>💾 Save Strategy</button>
   </div>
-  <div className="grid g2 mt16">{saved.map((s,i)=>(
-   <div className="card" key={i}><div className="label">{s.map} · {s.site} · {s.side}{s.markers?(' · '+s.markers+' markers'):''}</div><h3>{s.title}</h3><p className="small">{s.note}</p><div className="row"><span className="small">{s.when}</span><button className="btn sec" onClick={()=>setSaved(saved.filter((_,j)=>j!==i))}>Delete</button></div></div>))}
+  <div className="grid g2 mt16">{saved.map((s:any,i:number)=>(
+   <div className="card" key={i}><div className="label">{s.map} · {s.site} · {s.side}{s.markers?(' · '+s.markers+' markers'):''}</div><h3>{s.title}</h3><p className="small">{s.note}</p><div className="row"><span className="small">{s.when}</span><button className="btn sec" onClick={()=>setSaved(saved.filter((_:any,j:number)=>j!==i))}>Delete</button></div></div>))}
   </div>{!saved.length&&<div className="card empty"><div style={{fontSize:36}}>🗺</div><b>No saved strategies yet</b><p className="small">Pick a map and site above, drop markers on the board, then write your first strategy — it saves in this browser instantly.</p></div>}
  </>
 }
+
 
 function Squad(){
  const empty=()=>({name:'',rank:'Gold',role:'Entry Fragger',operator:''})
