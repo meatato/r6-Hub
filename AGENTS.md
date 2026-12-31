@@ -1,0 +1,1 @@
+Keep sample data labeled. Edit src/data.ts for the brand and counts. Keep each series at 14 days or update date logic in src/main.tsx. Verify range, selected day and filtered table on mobile. Use CSS without Vite plugins.
