@@ -37,11 +37,21 @@ const DEFAULT_MATCHES:MatchRec[]=[
 function Dashboard({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=>void}){
  const linked:any = load('sh_linked',null)
  const isLive = !!linked?.live
- const hasLiveStats = isLive && !!(linked.rank || (linked.kd||0)>0 || (linked.matches||0)>0)
+ const hasLiveStats = isLive && !!(linked.rank || linked.soloRank || (linked.kd||0)>0 || (linked.matches||0)>0 || (linked.totalGames||0)>0)
  const dispKd = hasLiveStats && linked.kd!==undefined && linked.kd!==null ? String(linked.kd) : profile.kd
  const dispWr = hasLiveStats && linked.winrate!==undefined && linked.winrate!==null ? String(linked.winrate) : profile.winrate
  const dispRank = hasLiveStats && linked.rank && linked.rank!=='—' ? String(linked.rank) : profile.rank
  const dispMatches = hasLiveStats && linked.matches!==undefined && linked.matches!==null ? Number(linked.matches) : profile.matches
+ const flexRank = hasLiveStats ? (linked.rank||'—') : dispRank
+ const flexPeak = hasLiveStats ? (linked.peak||'—') : '—'
+ const flexRP = hasLiveStats ? linked.rp : undefined
+ const soloRankD = hasLiveStats ? (linked.soloRank||'—') : '—'
+ const soloPeakD = hasLiveStats ? (linked.soloPeak||'—') : '—'
+ const soloRPD = hasLiveStats ? linked.soloRP : undefined
+ const hasSolo = !!(hasLiveStats && linked.soloRank && linked.soloRank!=='—')
+ const totalGamesD = hasLiveStats ? (linked.totalGames!==undefined&&linked.totalGames!==null?linked.totalGames:(linked.matches??profile.matches)) : profile.matches
+ const favOpD:any = hasLiveStats ? { name: linked.favOp||'—', rounds: linked.favRounds, top: Array.isArray(linked.topOps)?linked.topOps:[] } : null
+ const nav=(p:string)=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:p}))
  const [pts,setPts]=useState<number[]>(()=>load('sh_perf',[42,55,48,62,58,70,66,74,69,81,77,85,82,90]))
  const [sel,setSel]=useState<number|null>(null)
  const [matches,setMatches]=useState<MatchRec[]>(()=>load('sh_matches',DEFAULT_MATCHES))
@@ -76,13 +86,26 @@ function Dashboard({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=
    </>})()}
   <div className="row" style={{marginBottom:14}}>{[['Operators','operators'],['Loadout Lab','loadout'],['Aim Trainer','aim'],['Challenges','challenges'],['Training','training'],['Maps','maps']].map(([l,p]:any)=><button key={p} className="btn sec" style={{padding:'9px 14px'}} onClick={()=>{const ev=new CustomEvent('sh-nav',{detail:p});window.dispatchEvent(ev)}}>⚡ {l}</button>)}</div>
   {!hasLiveStats && <div className="card" style={{marginBottom:16,borderColor:'#facc1588'}}><div className="row" style={{justifyContent:'space-between'}}><div><b style={{color:'#facc15'}}>No live account linked on this device yet</b><div className="small">The numbers below are your <b style={{color:'#fff'}}>manually typed</b> profile values (Settings) — they only change to real Ubisoft/stats.cc data after a successful Player Lookup <b style={{color:'#fff'}}>in this browser</b> with a working scc_pub_ key. Searching without a valid key, or on another device/browser, won't link here.</div></div><button className="btn" onClick={()=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:'player'}))}>Link my account</button></div></div>}
-  {hasLiveStats && <div className="card hero" style={{marginBottom:16}}><div className="row" style={{justifyContent:'space-between'}}><div><b>🔗 Live account linked: {linked.username}</b><div className="small">{(linked.platform||'').toUpperCase()} · Rank {linked.rank||'—'} · Peak {linked.peak||'—'} · Level {linked.level??'—'}{linked.soloRank?' · Solo/Duo '+linked.soloRank:''}{linked.totalGames!==undefined&&linked.totalGames!==null?' · '+linked.totalGames+' total games':''}{linked.favOp?' · ★ Favourite: '+linked.favOp:''} · Linked {linked.at||''}</div></div><button className="btn sec" onClick={()=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:'player'}))}>Manage link</button></div></div>}
+  {hasLiveStats && <div className="card hero" style={{marginBottom:16}}>
+    <div className="row" style={{justifyContent:'space-between',alignItems:'flex-start'}}>
+      <div><div className="label">🔗 Live account · stats.cc (Ubisoft data)</div><h3 style={{fontSize:28,margin:'2px 0'}}>{linked.username}</h3><div className="small">{(linked.platform||'').toUpperCase()} · Level {linked.level??'—'}{linked.season?' · '+linked.season:''} · Linked {linked.at||''}</div></div>
+      <div className="row"><button className="btn" onClick={()=>nav('player')}>↻ Refresh stats</button><button className="btn sec" onClick={()=>nav('player')}>Manage link</button></div>
+    </div>
+    <div className="grid g2 mt16">
+      <div className="card pad12"><div className="label">Flex — Ranked</div><b style={{fontSize:24}}>{flexRank}</b><div className="small">Peak {flexPeak}{flexRP!==undefined&&flexRP!==null?' · '+flexRP+' RP':''}</div></div>
+      <div className="card pad12"><div className="label">Solo/Duo — Ranked</div><b style={{fontSize:24}}>{hasSolo?soloRankD:'—'}</b><div className="small">{hasSolo?('Peak '+soloPeakD+(soloRPD!==undefined&&soloRPD!==null?' · '+soloRPD+' RP':'')):'No Solo/Duo record this season'}</div></div>
+    </div>
+  </div>}
   <section className="grid g4">
-   <div className="card"><div className="label">Current Rank</div><div className="big">{dispRank}</div><div className="small">{hasLiveStats?('Live · '+linked.username+' ('+(linked.platform||'').toUpperCase()+')'+(linked.soloRank?' · Solo/Duo: '+linked.soloRank:'')):'Not linked yet — see Player Lookup'}</div></div>
-   <div className="card"><div className="label">K/D Ratio</div><div className="big">{hasLiveStats?dispKd:kdAnim.toFixed(2)}</div><div className="small">{hasLiveStats?'Live ranked K/D (stats.cc)':'Manual profile value — link your account for live'}</div></div>
-   <div className="card"><div className="label">Win Rate</div><div className="big">{hasLiveStats?dispWr:wrAnim.toFixed(1)}%</div><div className="small">{hasLiveStats?'Live ranked win rate (stats.cc)':'Manual profile value — link your account for live'}</div></div>
-   <div className="card"><div className="label">Matches Played</div><div className="big">{hasLiveStats?(linked.totalGames!==undefined&&linked.totalGames!==null?linked.totalGames:dispMatches):Math.round(mAnim)}</div><div className="small">{hasLiveStats?('Total games this season (stats.cc)'+(linked.favOp?' · ★ '+linked.favOp:'')):'Manual profile value'}</div></div>
+   <div className="card"><div className="label">Flex Rank</div><div className="big" style={{fontSize:26}}>{flexRank}</div><div className="small">{hasLiveStats?('Peak '+flexPeak+(flexRP!==undefined&&flexRP!==null?' · '+flexRP+' RP':'')+' · Live '+(linked.username||'')):('Manual: '+dispRank+' — link for live')}</div></div>
+   <div className="card"><div className="label">Solo/Duo Rank</div><div className="big" style={{fontSize:26}}>{hasLiveStats?(hasSolo?soloRankD:'—'):'—'}</div><div className="small">{hasLiveStats?(hasSolo?('Peak '+soloPeakD+(soloRPD!==undefined&&soloRPD!==null?' · '+soloRPD+' RP':'')):'No Solo/Duo record this season'):'Link your account to see Solo/Duo'}</div></div>
+   <div className="card"><div className="label">K/D · Win Rate (Flex)</div><div className="big">{hasLiveStats?dispKd:kdAnim.toFixed(2)} <span style={{fontSize:16,color:'#cfd6df'}}>/ {hasLiveStats?dispWr:wrAnim.toFixed(1)}%</span></div><div className="small">{hasLiveStats?'Live ranked · stats.cc season totals':'Manual profile values — link for live'}</div></div>
+   <div className="card"><div className="label">Total Games (season)</div><div className="big">{hasLiveStats?totalGamesD:Math.round(mAnim)}</div><div className="small">{hasLiveStats?('All modes · Flex '+(dispMatches)+' played'+(favOpD?.name&&favOpD.name!=='—'?' · ★ '+favOpD.name:'')):'Manual profile value'}</div></div>
   </section>
+  {hasLiveStats && <section className="grid g2 mt16">
+    <div className="card hero"><div className="label">★ Favourite operator — overall</div><h3 style={{fontSize:26,margin:'4px 0'}}>{favOpD?.name||'—'}</h3><p className="small">{favOpD?.rounds!==undefined&&favOpD?.rounds!==null?favOpD.rounds+' rounds this season · most-played across every playlist':'Season operator stats appear after ranked matches are recorded'}</p>{favOpD?.name&&favOpD.name!=='—'&&<button className="btn sec" style={{marginTop:8}} onClick={()=>nav('operators')}>View operator →</button>}</div>
+    <div className="card"><div className="label">Top operators this season</div>{favOpD?.top?.length?<div className="mt8">{favOpD.top.slice(0,5).map((o:any,i:number)=><div key={o.slug||i} className="row" style={{justifyContent:'space-between',padding:'5px 0',borderBottom:'1px solid #ffffff12'}}><span><b style={{color:i===0?'#ffb347':'#fff'}}>{i===0?'★ ':''}{o.name}</b> <span className="small">· {o.rounds} rounds{o.wins!==null&&o.wins!==undefined?' · '+o.wins+'W':''}{o.losses!==null&&o.losses!==undefined?'–'+o.losses+'L':''}{o.kd!==null&&o.kd!==undefined?' · K/D '+o.kd:''}</span></span></div>)}</div>:<p className="small mt8">No per-operator stats returned yet — press <b style={{color:'#fff'}}>↻ Refresh stats</b> after playing ranked.</p>}</div>
+  </section>}
 
   <section className="grid g2 mt16">
    <div className="card"><div className="row spread"><h3>Performance — Last 14 sessions</h3><span className="pill">SAMPLE DATA</span></div>
@@ -98,7 +121,7 @@ function Dashboard({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=
     <div className="row"><span className="badge" style={{background:'#14532d66',borderColor:'#22c55e88'}}>Victories: {wins}</span><span className="badge" style={{background:'#7f1d1d66',borderColor:'#ef444488'}}>Defeats: {losses}</span><span className="badge" style={{background:'#713f1266',borderColor:'#facc1588'}}>Draws: {draws}</span><span className="small">Your records (above): K/D {recentKD} from {totalK} kills / {totalD} deaths</span></div>
     <h3 style={{marginTop:16}}>Rank Progression</h3>
     <div className="row">{rankHist.map((r,i)=><span key={r} className="badge" style={r===dispRank?{background:'#ff7a1a',color:'#fff'}:i<rankHist.indexOf(dispRank)?{background:'#14532d66'}:{}}>{r}{r===dispRank?' ●':''}</span>)}</div>
-    <p className="small">● = current rank. Tap a rank below in Season Progress to update it.</p>
+    <p className="small">● = {hasLiveStats?'live Flex rank ('+flexRank+')':'current manual rank'}. {hasSolo?'Solo/Duo: '+soloRankD+' · ':''}See Season Progress below.</p>
    </div>
 
    <div className="card"><div className="row spread"><h3>Match History</h3><button className="btn" onClick={()=>{setShowForm(!showForm);setEditId(null)}}>{showForm?'Close':'＋ Add Match'}</button></div>
@@ -138,10 +161,17 @@ function Dashboard({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=
    </div>
   </section>
 
-  <div className="card mt16"><h3>Season Progress</h3><p className="small">{dispRank} IV → {dispRank} I · 82% to next tier{hasLiveStats?' · Live rank from '+linked.username:''}</p>
-   <div style={{height:12,background:'#26262a',borderRadius:6,marginTop:10}}><div style={{width:'82%',height:'100%',background:'linear-gradient(90deg,#ff7a1a,#ffb347)',borderRadius:6}}/></div>
-   <div className="row mt12">{RANKS.map(r=><button key={r} className={profile.rank===r?'btn':'btn sec'} onClick={()=>setProfile({...profile,rank:r})}>{r}</button>)}</div>
-   <p className="small">Tap a rank to update your profile card instantly (saved locally).</p>
+  <div className="card mt16"><h3>Season Progress</h3>
+   {hasLiveStats ? <>
+     <div className="grid g2"><div className="card pad12"><div className="label">Flex</div><b style={{fontSize:20}}>{flexRank}</b><div className="small">Peak {flexPeak}{flexRP!==undefined&&flexRP!==null?' · '+flexRP+' RP':''} · {linked.season||''}</div></div><div className="card pad12"><div className="label">Solo/Duo</div><b style={{fontSize:20}}>{hasSolo?soloRankD:'—'}</b><div className="small">{hasSolo?('Peak '+soloPeakD+(soloRPD!==undefined&&soloRPD!==null?' · '+soloRPD+' RP':'')):'No Solo/Duo record this season'}</div></div></div>
+     <p className="small mt12">Live from {linked.username} (stats.cc). Refresh anytime in <b style={{color:'#fff'}}>Player Lookup → ↻ Fetch latest</b>. Manual rank picker is hidden while linked so live values can't be overwritten by accident — unlink in Player Lookup to edit manually.</p>
+     <div className="row mt12"><button className="btn" onClick={()=>nav('player')}>↻ Refresh live stats</button><button className="btn sec" onClick={()=>nav('player')}>Manage link</button></div>
+   </> : <>
+     <p className="small">{dispRank} IV → {dispRank} I · 82% to next tier</p>
+     <div style={{height:12,background:'#26262a',borderRadius:6,marginTop:10}}><div style={{width:'82%',height:'100%',background:'linear-gradient(90deg,#ff7a1a,#ffb347)',borderRadius:6}}/></div>
+     <div className="row mt12">{RANKS.map(r=><button key={r} className={profile.rank===r?'btn':'btn sec'} onClick={()=>setProfile({...profile,rank:r})}>{r}</button>)}</div>
+     <p className="small">Manual profile — tap a rank to update instantly (saved locally), or link your account in Player Lookup for real Flex/Solo ranks.</p>
+   </>}
   </div>
  </>
 }
