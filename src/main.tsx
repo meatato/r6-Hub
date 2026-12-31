@@ -284,6 +284,9 @@ function Maps(){
  const [sideTab,setSideTab]=useState<'Attack'|'Defence'>('Attack');
  const [floor,setFloor]=useState(0);
  const [zoom,setZoom]=useState(1);
+ const [bpImg,setBpImg]=useState<string>('');
+ const [bpName,setBpName]=useState<string>('');
+ const onBpFile=(e:any)=>{ const f=e.target.files?.[0]; if(!f) return; if(!/^image\//.test(f.type)){ toast('Please choose an image file (PNG/JPG/WebP)'); return } const rd=new FileReader(); rd.onload=()=>{ setBpImg(String(rd.result||'')); setBpName(f.name); toast('Blueprint loaded on this device ✓') }; rd.readAsDataURL(f) };
  const [note,setNote]=useState(''); const [saved,setSaved]=useState<any[]>(()=>load('sh_strats',[]));
  const [title,setTitle]=useState('');
  const [markers,setMarkers]=useState<any[]>(()=>load('sh_markers',[]));
@@ -293,7 +296,7 @@ function Maps(){
  const m:any = ALL.find((x:any)=>x.id===selId) || ALL[0];
  const curSite = (m?.sites||[]).includes(site) ? site : (m?.sites?.[0]||'—');
  const toggleFav=(id:string)=>setFavs(favs.includes(id)?favs.filter(x=>x!==id):[...favs,id]);
- const openMap=(mm:any)=>{ setSelId(mm.id); setSite(mm.sites?.[0]||''); setFloor(0); setZoom(1); pushRecent('map', mm.name) };
+ const openMap=(mm:any)=>{ setSelId(mm.id); setSite(mm.sites?.[0]||''); setFloor(0); setZoom(1); setBpImg(''); setBpName(''); pushRecent('map', mm.name) };
  const modesList = ['All modes','Ranked','Unranked','Quick Match','Team Deathmatch'];
  let filtered = ALL.slice();
  if(cat==='Competitive') filtered=filtered.filter((x:any)=>x.cat==='Competitive');
@@ -379,13 +382,19 @@ function Maps(){
    <p className="small mt8">Selected site: <b style={{color:'#fff'}}>{curSite}</b></p>
 
    <h3 style={{marginTop:18}}>Interactive floor schematic — {floorName}</h3>
-   <p className="small">Schematic overview (not an official floor plan — room shapes are illustrative). Switch floors, zoom, and click the board to drop your own Attack/Defence markers for the selected site. Official layouts: verify in-game / Ubisoft map guides.</p>
+   <p className="small">Schematic overview (not an official floor plan — room shapes are illustrative). Switch floors, zoom, and click the board to drop your own Attack/Defence markers for the selected site.</p>
+   <div className="row mt8" style={{flexWrap:'wrap'}}>
+     <label className="btn sec" style={{cursor:'pointer',display:'inline-flex',alignItems:'center'}}>📂 Load my Ubisoft blueprint image for {m.name}<input type="file" accept="image/*" style={{display:'none'}} onChange={onBpFile}/></label>
+     {bpImg&&<><span className="badge">✓ {bpName}</span><button className="btn sec btnsm" onClick={()=>{setBpImg('');setBpName('')}}>Remove blueprint</button></>}
+     <span className="small">Get one free via the <b style={{color:'#fff'}}>⬇ Get blueprints</b> button above → unzip → load the floor image here. It stays on your device (memory only — never uploaded or saved).</span>
+   </div>
    <div className="tabs">{floorsArr.map((f:string,i:number)=><button key={f} className={floor===i?'tab active':'tab'} onClick={()=>{setFloor(i);setZoom(1)}}>{f}</button>)}
     <button className="btn sec" onClick={()=>setZoom(Math.max(0.6,+(zoom-0.2).toFixed(1)))}>− Zoom</button><span className="small">{Math.round(zoom*100)}%</span><button className="btn sec" onClick={()=>setZoom(Math.min(2.5,+(zoom+0.2).toFixed(1)))}>+ Zoom</button></div>
    <div className="tabs"><button className={sideTab==='Attack'?'tab active':'tab'} onClick={()=>setSideTab('Attack')}>⚔ Attack</button><button className={sideTab==='Defence'?'tab active':'tab'} onClick={()=>setSideTab('Defence')}>🛡 Defence</button></div>
    <div style={{overflow:'auto',borderRadius:16}}>
    <div className="layoutmap" style={{transform:'scale('+zoom+')',transformOrigin:'top left',minWidth:'100%'}} onClick={addMarker} onMouseMove={onMove} onMouseUp={()=>setDragId(null)} onMouseLeave={()=>setDragId(null)}
      onTouchMove={(e:any)=>{if(dragId){const t=e.touches[0]; onMove({clientX:t.clientX,clientY:t.clientY,currentTarget:e.currentTarget})}}} onTouchEnd={()=>setDragId(null)}>
+    {bpImg&&<img src={bpImg} alt={'Official blueprint loaded by you for '+m.name} style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'contain',opacity:0.92,pointerEvents:'none'}}/>}
     <div className="sitezone" style={{left:(12+siteIdx*24)+'%',top:'26%',width:'24%',height:'44%'}}><span className="small" style={{position:'absolute',top:6,left:8,color:'#ffb9c0'}}>{curSite}</span></div>
     <div style={{position:'absolute',left:'4%',top:'8%'}} className="small">⬆ NORTH · {floorName}</div>
     <div style={{position:'absolute',left:'4%',bottom:'8%'}} className="small">Callouts: {(m.callouts||[]).slice(0,3).join(' · ')}</div>
