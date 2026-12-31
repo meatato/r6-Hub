@@ -37,10 +37,11 @@ const DEFAULT_MATCHES:MatchRec[]=[
 function Dashboard({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=>void}){
  const linked:any = load('sh_linked',null)
  const isLive = !!linked?.live
- const dispKd = isLive && linked.kd!==undefined && linked.kd!==null ? String(linked.kd) : profile.kd
- const dispWr = isLive && linked.winrate!==undefined && linked.winrate!==null ? String(linked.winrate) : profile.winrate
- const dispRank = isLive && linked.rank ? String(linked.rank) : profile.rank
- const dispMatches = isLive && linked.matches!==undefined && linked.matches!==null ? Number(linked.matches) : profile.matches
+ const hasLiveStats = isLive && !!(linked.rank || (linked.kd||0)>0 || (linked.matches||0)>0)
+ const dispKd = hasLiveStats && linked.kd!==undefined && linked.kd!==null ? String(linked.kd) : profile.kd
+ const dispWr = hasLiveStats && linked.winrate!==undefined && linked.winrate!==null ? String(linked.winrate) : profile.winrate
+ const dispRank = hasLiveStats && linked.rank && linked.rank!=='—' ? String(linked.rank) : profile.rank
+ const dispMatches = hasLiveStats && linked.matches!==undefined && linked.matches!==null ? Number(linked.matches) : profile.matches
  const [pts,setPts]=useState<number[]>(()=>load('sh_perf',[42,55,48,62,58,70,66,74,69,81,77,85,82,90]))
  const [sel,setSel]=useState<number|null>(null)
  const [matches,setMatches]=useState<MatchRec[]>(()=>load('sh_matches',DEFAULT_MATCHES))
@@ -74,13 +75,13 @@ function Dashboard({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=
    {recent.length>0&&<div className="card mb16"><div className="label">Recently viewed</div><div className="row mt8">{recent.map((r:any,i:number)=><span key={i} className="badge">{r.kind==='operator'?'🎯':r.kind==='map'?'🗺':r.kind==='weapon'?'🔫':'👁'} {r.label} <span className="small">· {r.when}</span></span>)}</div></div>}
    </>})()}
   <div className="row" style={{marginBottom:14}}>{[['Operators','operators'],['Loadout Lab','loadout'],['Aim Trainer','aim'],['Challenges','challenges'],['Training','training'],['Maps','maps']].map(([l,p]:any)=><button key={p} className="btn sec" style={{padding:'9px 14px'}} onClick={()=>{const ev=new CustomEvent('sh-nav',{detail:p});window.dispatchEvent(ev)}}>⚡ {l}</button>)}</div>
-  {!isLive && <div className="card" style={{marginBottom:16,borderColor:'#facc1588'}}><div className="row" style={{justifyContent:'space-between'}}><div><b style={{color:'#facc15'}}>No live account linked on this device yet</b><div className="small">The numbers below are your <b style={{color:'#fff'}}>manually typed</b> profile values (Settings) — they only change to real Ubisoft/stats.cc data after a successful Player Lookup <b style={{color:'#fff'}}>in this browser</b> with a working scc_pub_ key. Searching without a valid key, or on another device/browser, won't link here.</div></div><button className="btn" onClick={()=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:'player'}))}>Link my account</button></div></div>}
-  {isLive && <div className="card hero" style={{marginBottom:16}}><div className="row" style={{justifyContent:'space-between'}}><div><b>🔗 Live account linked: {linked.username}</b><div className="small">{(linked.platform||'').toUpperCase()} · Rank {linked.rank||'—'} · Peak {linked.peak||'—'} · Level {linked.level??'—'} · Linked {linked.at||''}</div></div><button className="btn sec" onClick={()=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:'player'}))}>Manage link</button></div></div>}
+  {!hasLiveStats && <div className="card" style={{marginBottom:16,borderColor:'#facc1588'}}><div className="row" style={{justifyContent:'space-between'}}><div><b style={{color:'#facc15'}}>No live account linked on this device yet</b><div className="small">The numbers below are your <b style={{color:'#fff'}}>manually typed</b> profile values (Settings) — they only change to real Ubisoft/stats.cc data after a successful Player Lookup <b style={{color:'#fff'}}>in this browser</b> with a working scc_pub_ key. Searching without a valid key, or on another device/browser, won't link here.</div></div><button className="btn" onClick={()=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:'player'}))}>Link my account</button></div></div>}
+  {hasLiveStats && <div className="card hero" style={{marginBottom:16}}><div className="row" style={{justifyContent:'space-between'}}><div><b>🔗 Live account linked: {linked.username}</b><div className="small">{(linked.platform||'').toUpperCase()} · Rank {linked.rank||'—'} · Peak {linked.peak||'—'} · Level {linked.level??'—'} · Linked {linked.at||''}</div></div><button className="btn sec" onClick={()=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:'player'}))}>Manage link</button></div></div>}
   <section className="grid g4">
-   <div className="card"><div className="label">Current Rank</div><div className="big">{dispRank}</div><div className="small">{isLive?('Live · '+linked.username+' ('+(linked.platform||'').toUpperCase()+')'):'Not linked yet — see Player Lookup'}</div></div>
-   <div className="card"><div className="label">K/D Ratio</div><div className="big">{isLive?dispKd:kdAnim.toFixed(2)}</div><div className="small">{isLive?'Live ranked K/D (stats.cc)':'Manual profile value — link your account for live'}</div></div>
-   <div className="card"><div className="label">Win Rate</div><div className="big">{isLive?dispWr:wrAnim.toFixed(1)}%</div><div className="small">{isLive?'Live ranked win rate (stats.cc)':'Manual profile value — link your account for live'}</div></div>
-   <div className="card"><div className="label">Matches Played</div><div className="big">{isLive?dispMatches:Math.round(mAnim)}</div><div className="small">{isLive?'Live ranked matches (stats.cc)':'Manual profile value'}</div></div>
+   <div className="card"><div className="label">Current Rank</div><div className="big">{dispRank}</div><div className="small">{hasLiveStats?('Live · '+linked.username+' ('+(linked.platform||'').toUpperCase()+')'):'Not linked yet — see Player Lookup'}</div></div>
+   <div className="card"><div className="label">K/D Ratio</div><div className="big">{hasLiveStats?dispKd:kdAnim.toFixed(2)}</div><div className="small">{hasLiveStats?'Live ranked K/D (stats.cc)':'Manual profile value — link your account for live'}</div></div>
+   <div className="card"><div className="label">Win Rate</div><div className="big">{hasLiveStats?dispWr:wrAnim.toFixed(1)}%</div><div className="small">{hasLiveStats?'Live ranked win rate (stats.cc)':'Manual profile value — link your account for live'}</div></div>
+   <div className="card"><div className="label">Matches Played</div><div className="big">{hasLiveStats?dispMatches:Math.round(mAnim)}</div><div className="small">{hasLiveStats?'Live ranked matches (stats.cc)':'Manual profile value'}</div></div>
   </section>
 
   <section className="grid g2 mt16">
@@ -137,7 +138,7 @@ function Dashboard({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=
    </div>
   </section>
 
-  <div className="card mt16"><h3>Season Progress</h3><p className="small">{dispRank} IV → {dispRank} I · 82% to next tier{isLive?' · Live rank from '+linked.username:''}</p>
+  <div className="card mt16"><h3>Season Progress</h3><p className="small">{dispRank} IV → {dispRank} I · 82% to next tier{hasLiveStats?' · Live rank from '+linked.username:''}</p>
    <div style={{height:12,background:'#26262a',borderRadius:6,marginTop:10}}><div style={{width:'82%',height:'100%',background:'linear-gradient(90deg,#ff7a1a,#ffb347)',borderRadius:6}}/></div>
    <div className="row mt12">{RANKS.map(r=><button key={r} className={profile.rank===r?'btn':'btn sec'} onClick={()=>setProfile({...profile,rank:r})}>{r}</button>)}</div>
    <p className="small">Tap a rank to update your profile card instantly (saved locally).</p>
@@ -467,6 +468,7 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
  const [platform,setPlatform]=useState('pc'); const [uname,setUname]=useState(profile.name||'')
  const [busy,setBusy]=useState(false); const [refreshing,setRefreshing]=useState(false)
  const [result,setResult]=useState<any>(null); const [summary,setSummary]=useState<any>(null); const [err,setErr]=useState('')
+ const [rankMap,setRankMap]=useState<any>(()=>load('sh_rankmap',null))
  const [linked,setLinked]=useState<any>(()=>load('sh_linked',null))
  useEffect(()=>save('sh_linked',linked),[linked])
  const [myKey,setMyKey]=useState<string>(()=>load('sh_statscc_key',''))
@@ -474,10 +476,74 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
  const ACTIVE_KEY = STATSCC_PUBLISHABLE_KEY || myKey
  const headers = ()=>({ 'x-api-key': ACTIVE_KEY })
  const num = (v:any)=>{ const n=Number(v); return isFinite(n)?n:null }
- const fetchSummary = async(pid:string)=>{
-   if(!pid) return null
-   try{ const r=await fetch(STATSCC_BASE+'/v2/profiles/'+pid+'/summary?playlist=ranked',{headers:headers()}); if(r.ok) return await r.json() }catch{}
+ const fetchConfig = async()=>{
+   if(rankMap) return rankMap
+   try{ const r=await fetch(STATSCC_BASE+'/v2/config',{headers:headers()}); if(r.ok){ const c=await r.json(); setRankMap(c); save('sh_rankmap',c); return c } }catch{}
    return null
+ }
+ const rankDisplay = (slug:any,cache:any)=>{
+   if(!slug || typeof slug!=='string') return '—'
+   const ranks = cache?.ranks || cache?.rank || {}
+   let ent:any = null
+   if(Array.isArray(ranks)) ent = ranks.find((x:any)=>(x.slug||x.id||x.key)===slug)
+   else ent = ranks[slug]
+   const disp = ent?.display || ent?.name || ent?.title
+   if(disp) return String(disp)
+   if(/unranked/i.test(slug)) return 'Unranked'
+   const core = slug.replace(/^v\d+-/,'')
+   return core.split('-').filter(Boolean).map(p=>p==='i'?'I':p==='ii'?'II':p==='iii'?'III':p==='iv'?'IV':p==='v'?'V':p.charAt(0).toUpperCase()+p.slice(1)).join(' ')
+ }
+ const resolveStats = (data:any, sum:any, cache:any)=>{
+   const rankedAll = data?.ranked_season_records || data?.rankedSeasonRecords || {}
+   const seasonKeys = Object.keys(rankedAll||{})
+   const currentSeason = cache?.constants?.current_season || cache?.current_season || null
+   let season:string|null = null
+   if(data?.max_rank_season && rankedAll[data.max_rank_season]) season = data.max_rank_season
+   if(!season && currentSeason && rankedAll[currentSeason]) season = currentSeason
+   if(!season && seasonKeys.length) season = seasonKeys.slice().sort()[seasonKeys.length-1]
+   // Prefer current season's ranked record for current rank even if max_rank_season is older
+   let curSeason = (currentSeason && rankedAll[currentSeason]) ? currentSeason : season
+   const curRec:any = curSeason ? rankedAll[curSeason] : null
+   const seasonModesAll = data?.season_mode_records || data?.seasonModeRecords || {}
+   const modesFor = (s:string|null)=> s && seasonModesAll[s] ? seasonModesAll[s] : {}
+   let rec:any = modesFor(curSeason)
+   let modeKey = Object.keys(rec).find(k=>/ranked/i.test(k) && !/solo/i.test(k)) || Object.keys(rec)[0] || ''
+   if(!rec[modeKey] && season){ const alt=modesFor(season); const ak=Object.keys(alt).find(k=>/ranked/i.test(k)&&!/solo/i.test(k))||Object.keys(alt)[0]; if(ak){rec=alt; modeKey=ak} }
+   const modeRec:any = rec?.[modeKey] || rec?.ranked || {}
+   const kills = num(modeRec.kills ?? sum?.kills)
+   const deaths = num(modeRec.deaths ?? sum?.deaths)
+   const wins = num(modeRec.wins ?? sum?.wins)
+   const losses = num(modeRec.losses ?? sum?.losses)
+   const matchesN = num(modeRec.matches ?? modeRec.games ?? sum?.matches ?? (wins!==null&&losses!==null?wins+losses:null))
+   let kd = num(modeRec.kd)
+   if(kd===null && kills!==null && deaths!==null && deaths>0) kd = kills/deaths
+   if(kd===null && kills!==null && deaths===0) kd = kills
+   // Ignore a zeroed 24h summary when season record has none (kd 0 from 0/0 checks)
+   if((kills===0||kills===null) && (deaths===0||deaths===null) && (matchesN===0||matchesN===null)) kd = num(modeRec.kd)
+   let winRate: number|null = null
+   if(wins!==null && losses!==null && (wins+losses)>0) winRate = wins/(wins+losses)*100
+   else { const w=num(modeRec.wr ?? modeRec.win_rate ?? modeRec.winRate); if(w!==null) winRate = w<=1 ? w*100 : w }
+   const rankSlug = curRec?.rank || (season? rankedAll[season]?.rank : null)
+   const peakSlug = curRec?.max_rank || data?.peak_rank || data?.max_rank
+   return { season: curSeason, curRec, modeRec, modeKey, kills, deaths, wins, losses, matchesN, kd, winRate,
+     rankName: rankDisplay(rankSlug,cache), rankSlug: rankSlug||null,
+     peakName: rankDisplay(peakSlug,cache), rankPoints: curRec?.rank_points ?? null,
+     abandons: num(modeRec.abandons ?? sum?.abandons), draws: num(modeRec.draws ?? sum?.draws) }
+ }
+ const fetchSummaryWide = async(pid:string)=>{
+   if(!pid) return null
+   try{ const r=await fetch(STATSCC_BASE+'/v2/profiles/'+pid+'/summary?playlist=ranked&start_date=2020-01-01T00:00:00Z',{headers:headers()}); if(r.ok) return await r.json() }catch{}
+   return null
+ }
+ const doLink = (data:any, sum:any, cache:any)=>{
+   const st = resolveStats(data,sum,cache)
+   const has = st.rankSlug || (st.kd||0)>0 || (st.matchesN||0)>0 || st.rankPoints!==null
+   setLinked({username: data?.username||uname, platform, at: new Date().toLocaleString(), live: !!has,
+     rank: st.rankSlug? st.rankName : undefined, kd: st.kd!==null?Number(st.kd.toFixed(2)):undefined,
+     winrate: st.winRate!==null?Number(st.winRate.toFixed(1)):undefined,
+     matches: st.matchesN!==null?st.matchesN:undefined, level: data?.level??undefined,
+     peak: st.peakName!=='—'?st.peakName:undefined, season: st.season||undefined, rp: st.rankPoints??undefined})
+   return st
  }
  const lookup = async()=>{
    setErr(''); setResult(null); setSummary(null);
@@ -485,29 +551,17 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
    if(!uname.trim()){ setErr('Enter a username first.'); return }
    setBusy(true)
    try{
+     const cache = await fetchConfig()
      const res = await fetch(STATSCC_BASE + '/v2/profiles/' + platform + '/' + encodeURIComponent(uname.trim()), { headers: headers() })
      const data = await res.json().catch(()=>null)
      if(res.status===404){ setErr('No player found for "'+uname+'" on '+platform+'. Check the spelling/platform, or wait a few seconds and retry (new profiles are indexed in the background).') }
      else if(res.ok){
-       setResult(data); pushRecent('player', (data?.username||uname)+' ('+platform+')'); if(!data?.currentRank && !data?.rank && !data?.lifetime && !data?.kills){ setErr('Profile found, but the service returned no rank/KD fields for this player yet (new/unranked profile, or summary pending). Try Fetch latest in a few seconds — showing exactly what was returned below.') }
+       setResult(data); pushRecent('player', (data?.username||uname)+' ('+platform+')')
        const pid = data?.id || data?.user_id || data?.profile_id
-       if(pid){ const s = await fetchSummary(pid); if(s) setSummary(s)
-       // Auto-link succeeded lookup so Dashboard/Profile reflect it immediately (manual fallback preserved)
-       {
-         const kk = (s?.kills!==undefined? s.kills : (data?.lifetime?.kills ?? data?.kills))
-         const dd = (s?.deaths!==undefined? s.deaths : (data?.lifetime?.deaths ?? data?.deaths))
-         const ww = (s?.wins!==undefined? s.wins : (data?.lifetime?.wins ?? data?.wins))
-         const ll = (s?.losses!==undefined? s.losses : (data?.lifetime?.losses ?? data?.losses))
-         const mm = (s?.matches!==undefined? s.matches : (data?.lifetime?.matches ?? data?.matches))
-         const kdN = (kk!==undefined&&dd!==undefined&&Number(dd)>0)? Number(kk)/Number(dd) : undefined
-         const wrN = (ww!==undefined&&ll!==undefined&&(Number(ww)+Number(ll))>0)? Number(ww)/(Number(ww)+Number(ll))*100 : undefined
-         const rn = data?.currentRank?.name || data?.rank?.name || data?.peakRank?.name
-         setLinked({username: data?.username||uname, platform, at: new Date().toLocaleString(), live:true,
-           rank: rn||undefined, kd: kdN!==undefined?Number(kdN.toFixed(2)):undefined,
-           winrate: wrN!==undefined?Number(wrN.toFixed(1)):undefined,
-           matches: mm!==undefined?Number(mm):undefined, level: data?.level??undefined,
-           peak: data?.peakRank?.name||undefined})
-       } }
+       let s:any=null
+       if(pid){ s = await fetchSummaryWide(pid); if(s) setSummary(s) }
+       const st = doLink(data,s,cache)
+       if(!st.rankSlug && st.kd===null){ setErr('Profile found (Level '+(data?.level??'—')+'), but this season has no ranked record yet — rank/K-D will show "—" until ranked matches are recorded. Try Fetch latest after playing ranked.') }
      }
      else if(res.status===429){ setErr('Rate limited — wait a few seconds and try again.') }
      else if(res.status===403){ setErr('The stats service refused this lookup (403). Common causes: the key is not approved for this site origin, or the player is not on the application test-profile list. No stats were invented.') }
@@ -517,35 +571,31 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
  }
  const refreshLatest = async()=>{
    if(!result) return
-   const pid = result.id || result.user_id || result.profile_id
    setRefreshing(true)
    try{
+     const cache = await fetchConfig()
      const res = await fetch(STATSCC_BASE + '/v2/profiles/' + platform + '/' + encodeURIComponent(uname.trim()), { headers: headers() })
      if(res.ok){ const data=await res.json(); setResult(data); toast('Latest stats fetched ✓')
-       const s = await fetchSummary(data?.id||data?.user_id||pid); if(s) setSummary(s)
+       const pid = data?.id || data?.user_id || result.id || result.user_id
+       let s:any=null; if(pid){ s = await fetchSummaryWide(pid); if(s) setSummary(s) }
+       doLink(data,s,cache)
      } else toast('Refresh failed ('+res.status+') — showing last fetched data')
    }catch{ toast('Refresh failed — check connection') }
    finally{ setRefreshing(false) }
  }
- const lifetime = result?.lifetime || result?.totals || {}
- const kills = num(summary?.kills ?? lifetime.kills ?? result?.kills)
- const deaths = num(summary?.deaths ?? lifetime.deaths ?? result?.deaths)
- const wins = num(summary?.wins ?? lifetime.wins ?? result?.wins)
- const losses = num(summary?.losses ?? lifetime.losses ?? result?.losses)
- const matchesN = num(summary?.matches ?? lifetime.matches ?? result?.matches)
- const kd = kills!==null&&deaths!==null&&deaths>0 ? kills/deaths : (kills!==null&&deaths===0? kills : null)
- const winRate = wins!==null&&losses!==null&&(wins+losses)>0 ? wins/(wins+losses)*100 : (wins!==null&&matchesN!==null&&matchesN>0 ? wins/matchesN*100 : null)
- const rankName = result?.currentRank?.name || result?.rank?.name || result?.ranked_season_records?.current?.rank?.name || result?.peakRank?.name || '—'
- const peakName = result?.peakRank?.name || result?.max_rank || '—'
+ const st = result ? resolveStats(result, summary, rankMap) : null
+ const kills = st?.kills ?? null, deaths = st?.deaths ?? null, wins = st?.wins ?? null, losses = st?.losses ?? null
+ const matchesN = st?.matchesN ?? null, kd = st?.kd ?? null, winRate = st?.winRate ?? null
+ const rankName = st?.rankName || '—', peakName = st?.peakName || '—'
  const applyToProfile = ()=>{
    if(!result) return
    setProfile({...profile,
      name: result.username||uname,
-     rank: rankName!=='—'?String(rankName):profile.rank,
+     rank: st?.rankSlug?String(rankName):profile.rank,
      kd: kd!==null?kd.toFixed(2):profile.kd,
      winrate: winRate!==null?winRate.toFixed(1):profile.winrate,
      matches: matchesN!==null?matchesN:profile.matches})
-   setLinked({username: result.username||uname, platform, at: new Date().toLocaleString(), live:true, rank: rankName!=='—'?rankName:undefined, kd: kd!==null?Number(kd.toFixed(2)):undefined, winrate: winRate!==null?Number(winRate.toFixed(1)):undefined, matches: matchesN!==null?matchesN:undefined, level: result.level??undefined, peak: peakName!=='—'?peakName:undefined})
+   doLink(result, summary, rankMap)
    toast('Profile updated from live lookup ✓')
  }
  const fetchedAt = result ? new Date().toLocaleTimeString() : ''
@@ -579,17 +629,17 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
    {result && <div>
      <div className="row" style={{justifyContent:'space-between'}}><div><h3 style={{fontSize:26,margin:0}}>{result.username||uname}</h3><div className="small">{platform.toUpperCase()} · Level {result.level ?? '—'} · Headshot % {result.hs!==undefined&&result.hs!==null?Number(result.hs).toFixed(1)+'%':'—'}{result.is_cheating_banned?' · ⚠ banned per source':result.is_cheating_flagged?' · ⚠ flagged per source':''}</div></div><span className="pill">LIVE · stats.cc</span></div>
      <div className="grid g3" style={{marginTop:12}}>
-       <div className="card pad12"><div className="label">Current rank</div><b style={{fontSize:20}}>{rankName}</b><div className="small">Peak: {peakName}</div></div>
+       <div className="card pad12"><div className="label">Current rank</div><b style={{fontSize:20}}>{rankName}</b><div className="small">Peak: {peakName}{st?.rankPoints!==null&&st?.rankPoints!==undefined?' · '+st.rankPoints+' RP':''}{st?.season?' · '+st.season:''}</div></div>
        <div className="card pad12"><div className="label">Ranked K/D</div><b style={{fontSize:24}}>{kd!==null?kd.toFixed(2):'—'}</b><div className="small">{kills!==null?kills+' kills':'kills —'} / {deaths!==null?deaths+' deaths':'deaths —'}</div></div>
        <div className="card pad12"><div className="label">Win rate</div><b style={{fontSize:24}}>{winRate!==null?winRate.toFixed(1)+'%':'—'}</b><div className="small">{wins!==null?wins+'W':'—W'} · {losses!==null?losses+'L':'—L'}</div></div>
        <div className="card pad12"><div className="label">Matches</div><b style={{fontSize:22}}>{matchesN!==null?matchesN:'—'}</b></div>
        <div className="card pad12"><div className="label">Win streak</div><b style={{fontSize:22}}>{summary?.streak!==undefined&&summary?.streak!==null?summary.streak:'—'}</b><div className="small">Current run (ranked window)</div></div>
        <div className="card pad12"><div className="label">RP change (window)</div><b style={{fontSize:22}}>{summary?.rank_points_delta!==undefined&&summary?.rank_points_delta!==null?((summary.rank_points_delta>0?'+':'')+summary.rank_points_delta):'—'}</b></div>
-       <div className="card pad12"><div className="label">Abandons</div><b>{summary?.abandons!==undefined&&summary?.abandons!==null?summary.abandons:(lifetime.abandons??'—')}</b></div>
-       <div className="card pad12"><div className="label">Draws</div><b>{summary?.draws!==undefined&&summary?.draws!==null?summary.draws:(lifetime.draws??'—')}</b></div>
+       <div className="card pad12"><div className="label">Abandons</div><b>{st?.abandons!==undefined&&st?.abandons!==null?st.abandons:'—'}</b></div>
+       <div className="card pad12"><div className="label">Draws</div><b>{st?.draws!==undefined&&st?.draws!==null?st.draws:'—'}</b></div>
        <div className="card pad12"><div className="label">Last played</div><b style={{fontSize:15}}>{result.last_played_at?new Date(result.last_played_at).toLocaleString():'—'}</b></div>
      </div>
-     <p className="small" style={{marginTop:10}}>Source: stats.cc Siege API (Ubisoft data) · fetched {fetchedAt}{summary?' · ranked summary window included':''}. Only fields the service returned are shown — missing values stay “—”, never guessed. {result.updated_at?('Profile updated '+new Date(result.updated_at).toLocaleString()):''}</p>
+     <p className="small" style={{marginTop:10}}>Source: stats.cc Siege API (Ubisoft data) · fetched {fetchedAt}{summary?' · season-wide ranked totals':''}. Rank/K-D/win-rate come from this season's ranked record — not a 24-hour window. Only fields the service returned are shown — missing values stay “—”, never guessed. {result.updated_at?('Profile updated '+new Date(result.updated_at).toLocaleString()):''}</p>
      <div className="row" style={{marginTop:8}}>
        <button className="btn" onClick={applyToProfile}>Use this on my profile</button>
        <button className="btn sec" disabled={refreshing} onClick={refreshLatest}>{refreshing?'Refreshing…':'↻ Fetch latest'}</button>
@@ -639,7 +689,7 @@ function ProfilePage({profile,setProfile}:{profile:Profile;setProfile:(p:Profile
  const wins=matches.filter(m=>m.result==='Victory').length
  return <div className="grid g2">
   <div className="card" style={{textAlign:'center'}}><div style={{fontSize:64,background:'#ff7a1a22',border:'2px solid #ff7a1a66',borderRadius:'50%',width:110,height:110,display:'grid',placeItems:'center',margin:'0 auto 10px'}}>{avatar}</div>
-   <h3 style={{fontSize:26,margin:0}}>{profile.name}</h3><div className="small">{(()=>{const l=load('sh_linked',null); return (l&&l.live)?(l.rank+' · K/D '+l.kd+' · Win rate '+l.winrate+'% · LIVE from '+l.username):(profile.rank+' · K/D '+profile.kd+' · Win rate '+profile.winrate+'% · manual (not linked)')})()}</div>
+   <h3 style={{fontSize:26,margin:0}}>{profile.name}</h3><div className="small">{(()=>{const l=load('sh_linked',null); return (l&&l.live)?((l.rank||'—')+' · K/D '+(l.kd??'—')+' · Win rate '+(l.winrate??'—')+'% · LIVE from '+l.username):(profile.rank+' · K/D '+profile.kd+' · Win rate '+profile.winrate+'% · manual (not linked)')})()}</div>
    <div className="label mt16">Choose avatar</div><div className="row" style={{justifyContent:'center',marginTop:8}}>{AVATARS.map(a=><button key={a} className={avatar===a?'btn':'btn sec'} style={{fontSize:22,padding:'8px 12px'}} onClick={()=>setAvatar(a)}>{a}</button>)}</div>
    <div className="row" style={{justifyContent:'center',marginTop:14}}><input className="inp" style={{maxWidth:240}} value={name} onChange={e=>setName(e.target.value)} aria-label="Username"/><button className="btn" onClick={()=>{setProfile({...profile,name:name||profile.name});toast('Username saved ✓')}}>Save</button></div>
   </div>
@@ -729,7 +779,7 @@ function App(){
    <div className="small" style={{marginTop:6}}>● {(()=>{const l=load('sh_linked',null); return l&&l.live?('Live linked: '+l.username+' · real stats.cc data'):'Not linked — manual profile · Saved locally'})()}</div></div></div>
   </aside>
   <main className="main">
-   <header className="top"><div><h1>{titles[page].split(' ')[0]} <span>{titles[page].split(' ').slice(1).join(' ')}</span></h1><div className="sub">Welcome back, {profile.name} · {(()=>{const l=load('sh_linked',null); return (l&&l.live)?(l.rank+' · live stats from '+l.username):(profile.rank+' · manual profile — link your account for live stats')})()}</div></div><GlobalSearch go={setPage}/><span className="pill">● LIVE SITE · SAVED ON THIS DEVICE</span></header>
+   <header className="top"><div><h1>{titles[page].split(' ')[0]} <span>{titles[page].split(' ').slice(1).join(' ')}</span></h1><div className="sub">Welcome back, {profile.name} · {(()=>{const l=load('sh_linked',null); return (l&&l.live)?((l.rank||'—')+' · live stats from '+l.username):(profile.rank+' · manual profile — link your account for live stats')})()}</div></div><GlobalSearch go={setPage}/><span className="pill">● LIVE SITE · SAVED ON THIS DEVICE</span></header>
    {page==='dashboard'&&<Dashboard profile={profile} setProfile={setProfile}/>}
    {page==='operators'&&<Operators/>}
    {page==='maps'&&<Maps/>}
