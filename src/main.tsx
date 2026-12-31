@@ -74,6 +74,7 @@ function Dashboard({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=
    {recent.length>0&&<div className="card mb16"><div className="label">Recently viewed</div><div className="row mt8">{recent.map((r:any,i:number)=><span key={i} className="badge">{r.kind==='operator'?'🎯':r.kind==='map'?'🗺':r.kind==='weapon'?'🔫':'👁'} {r.label} <span className="small">· {r.when}</span></span>)}</div></div>}
    </>})()}
   <div className="row" style={{marginBottom:14}}>{[['Operators','operators'],['Loadout Lab','loadout'],['Aim Trainer','aim'],['Challenges','challenges'],['Training','training'],['Maps','maps']].map(([l,p]:any)=><button key={p} className="btn sec" style={{padding:'9px 14px'}} onClick={()=>{const ev=new CustomEvent('sh-nav',{detail:p});window.dispatchEvent(ev)}}>⚡ {l}</button>)}</div>
+  {!isLive && <div className="card" style={{marginBottom:16,borderColor:'#facc1588'}}><div className="row" style={{justifyContent:'space-between'}}><div><b style={{color:'#facc15'}}>No live account linked on this device yet</b><div className="small">The numbers below are your <b style={{color:'#fff'}}>manually typed</b> profile values (Settings) — they only change to real Ubisoft/stats.cc data after a successful Player Lookup <b style={{color:'#fff'}}>in this browser</b> with a working scc_pub_ key. Searching without a valid key, or on another device/browser, won't link here.</div></div><button className="btn" onClick={()=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:'player'}))}>Link my account</button></div></div>}
   {isLive && <div className="card hero" style={{marginBottom:16}}><div className="row" style={{justifyContent:'space-between'}}><div><b>🔗 Live account linked: {linked.username}</b><div className="small">{(linked.platform||'').toUpperCase()} · Rank {linked.rank||'—'} · Peak {linked.peak||'—'} · Level {linked.level??'—'} · Linked {linked.at||''}</div></div><button className="btn sec" onClick={()=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:'player'}))}>Manage link</button></div></div>}
   <section className="grid g4">
    <div className="card"><div className="label">Current Rank</div><div className="big">{dispRank}</div><div className="small">{isLive?('Live · '+linked.username+' ('+(linked.platform||'').toUpperCase()+')'):'Not linked yet — see Player Lookup'}</div></div>
@@ -488,9 +489,25 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
      const data = await res.json().catch(()=>null)
      if(res.status===404){ setErr('No player found for "'+uname+'" on '+platform+'. Check the spelling/platform, or wait a few seconds and retry (new profiles are indexed in the background).') }
      else if(res.ok){
-       setResult(data); pushRecent('player', (data?.username||uname)+' ('+platform+')')
+       setResult(data); pushRecent('player', (data?.username||uname)+' ('+platform+')'); if(!data?.currentRank && !data?.rank && !data?.lifetime && !data?.kills){ setErr('Profile found, but the service returned no rank/KD fields for this player yet (new/unranked profile, or summary pending). Try Fetch latest in a few seconds — showing exactly what was returned below.') }
        const pid = data?.id || data?.user_id || data?.profile_id
-       if(pid){ const s = await fetchSummary(pid); if(s) setSummary(s) }
+       if(pid){ const s = await fetchSummary(pid); if(s) setSummary(s)
+       // Auto-link succeeded lookup so Dashboard/Profile reflect it immediately (manual fallback preserved)
+       {
+         const kk = (s?.kills!==undefined? s.kills : (data?.lifetime?.kills ?? data?.kills))
+         const dd = (s?.deaths!==undefined? s.deaths : (data?.lifetime?.deaths ?? data?.deaths))
+         const ww = (s?.wins!==undefined? s.wins : (data?.lifetime?.wins ?? data?.wins))
+         const ll = (s?.losses!==undefined? s.losses : (data?.lifetime?.losses ?? data?.losses))
+         const mm = (s?.matches!==undefined? s.matches : (data?.lifetime?.matches ?? data?.matches))
+         const kdN = (kk!==undefined&&dd!==undefined&&Number(dd)>0)? Number(kk)/Number(dd) : undefined
+         const wrN = (ww!==undefined&&ll!==undefined&&(Number(ww)+Number(ll))>0)? Number(ww)/(Number(ww)+Number(ll))*100 : undefined
+         const rn = data?.currentRank?.name || data?.rank?.name || data?.peakRank?.name
+         setLinked({username: data?.username||uname, platform, at: new Date().toLocaleString(), live:true,
+           rank: rn||undefined, kd: kdN!==undefined?Number(kdN.toFixed(2)):undefined,
+           winrate: wrN!==undefined?Number(wrN.toFixed(1)):undefined,
+           matches: mm!==undefined?Number(mm):undefined, level: data?.level??undefined,
+           peak: data?.peakRank?.name||undefined})
+       } }
      }
      else if(res.status===429){ setErr('Rate limited — wait a few seconds and try again.') }
      else if(res.status===403){ setErr('The stats service refused this lookup (403). Common causes: the key is not approved for this site origin, or the player is not on the application test-profile list. No stats were invented.') }
