@@ -997,7 +997,7 @@ function Settings({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=>
  </div>
 }
 
-const NAV=[['dashboard','⬢','Dashboard'],['operators','🎯','Operators'],['maps','🗺','Map Strategies'],['squad','👥','Squad Builder'],['aim','⚡','Aim Trainer'],['loadout','🔫','Loadout Lab'],['training','🎓','Training'],['news','📰','News'],['player','🔎','Player Lookup'],['challenges','🏆','Challenges'],['profile','👤','Profile'],['settings','⚙','Settings']] as const
+const NAV=[['dashboard','⬢','Dashboard'],['operators','🎯','Operators'],['maps','🗺','Map Hub'],['squad','👥','Squad Builder'],['aim','⚡','Aim Trainer'],['loadout','🔫','Loadout Lab'],['training','🎓','Training'],['news','📰','News'],['player','🔎','Player Lookup'],['challenges','🏆','Challenges'],['profile','👤','Profile'],['settings','⚙','Settings']] as const
 
 function App(){
  const [page,setPage]=useState<any>('dashboard');
@@ -1007,7 +1007,7 @@ function App(){
  useEffect(()=>{if(!toastMsg)return; const t=setTimeout(()=>setToastMsg(''),3200); return ()=>clearTimeout(t)},[toastMsg,toastKey]);
  const [profile,setProfile]=useState<Profile>(()=>load('siegehub_profile',DEF_PROFILE))
  useEffect(()=>save('siegehub_profile',profile),[profile])
- const titles:any={dashboard:'Operator Dashboard',operators:'Operator Picker',maps:'Map Strategies',squad:'Squad Builder',aim:'Aim Trainer',challenges:'Challenge Generator',settings:'Settings',profile:'Player Profile',loadout:'Loadout Lab',training:'Training Centre',news:'News & Updates',player:'Player Lookup'}
+ const titles:any={dashboard:'Operator Dashboard',operators:'Operator Picker',maps:'Map Hub',squad:'Squad Builder',aim:'Aim Trainer',challenges:'Challenge Generator',settings:'Settings',profile:'Player Profile',loadout:'Loadout Lab',training:'Training Centre',news:'News & Updates',player:'Player Lookup'}
  return <div className="layout">
   <aside className="side sidenav"><div className="brandwrap"><div className="brand">SIEGE<b>HUB</b></div><div className="tag">RAINBOW SIX COMPANION</div></div>
    {NAV.map(([k,ic,l])=><button key={k} className={page===k?'navbtn active':'navbtn'} onClick={()=>setPage(k)}><span>{ic}</span>{l}</button>)}
