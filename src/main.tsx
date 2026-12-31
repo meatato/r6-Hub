@@ -243,6 +243,7 @@ function Operators(){
 function Maps(){
  const ALL:any[]=(MAPS_ALL||[]) as any[];
  const [cat,setCat]=useState<string>('All');
+ const clearFilters=()=>{setQ('');setCat('All');setModeF('All modes');setOnlyFav(false)};
  const [modeF,setModeF]=useState<string>('All modes');
  const [q,setQ]=useState('');
  const [sortAZ,setSortAZ]=useState(true);
@@ -274,7 +275,7 @@ function Maps(){
  if(modeF!=='All modes') filtered=filtered.filter((x:any)=>(x.modes||[]).includes(modeF));
  if(onlyFav) filtered=filtered.filter((x:any)=>favs.includes(x.id));
  if(q.trim()){ const t=q.trim().toLowerCase(); filtered=filtered.filter((x:any)=>(x.name+' '+x.location+' '+(x.sites||[]).join(' ')+' '+(x.callouts||[]).join(' ')).toLowerCase().includes(t)) }
- filtered.sort((a:any,b:any)=> sortAZ ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name));
+ if(cat==='All'&&!q.trim()&&modeF==='All modes'&&!onlyFav){ const order:any={Competitive:0,Other:1,Legacy:2}; filtered.sort((a:any,b:any)=> (order[a.cat]-order[b.cat]) || a.name.localeCompare(b.name)); } else { filtered.sort((a:any,b:any)=> sortAZ ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)); }
  const mapMarkers=markers.filter((x:any)=>x.map===m?.name&&x.site===curSite);
  const addMarker=(e:any)=>{
    const el=e.currentTarget; const r=el.getBoundingClientRect(); const x=Math.round((e.clientX-r.left)/r.width*100), y=Math.round((e.clientY-r.top)/r.height*100)
@@ -297,6 +298,8 @@ function Maps(){
   <div className="card hero">
    <h3 style={{fontSize:28,margin:'2px 0'}}>🗺 Map Hub — complete database</h3>
    <p className="small">{ALL.length} maps · {ALL.filter((x:any)=>x.cat==='Competitive').length} competitive (ranked pool) · {ALL.filter((x:any)=>x.cat==='Other').length} other playable · {ALL.filter((x:any)=>x.cat==='Legacy').length} legacy/removed. Click any card for its full profile, floor schematic and tactical board.</p>
+   <div className="row mt12"><button className="btn" onClick={()=>setCat('Competitive')}>🏆 Competitive ({ALL.filter((x:any)=>x.cat==='Competitive').length})</button><button className="btn" onClick={()=>setCat('Other')}>🎮 Other Playable ({ALL.filter((x:any)=>x.cat==='Other').length})</button><button className="btn sec" onClick={()=>setCat('Legacy')}>🕰 Legacy ({ALL.filter((x:any)=>x.cat==='Legacy').length})</button><button className="btn sec" onClick={()=>{setCat('All');setModeF('All modes');setQ('');setOnlyFav(false)}}>Show all {ALL.length} maps</button></div>
+   <p className="small" style={{marginTop:8}}>Default view lists <b style={{color:'#fff'}}>all {ALL.length} maps</b>: Competitive first, then Other Playable, then Legacy — scroll down past the competitive cards. If you only see ~15, a filter is on: press <b style={{color:'#fff'}}>Show all maps</b>.</p>
    <div className="grid g3 mt16">
     <label className="small">Search maps<input className="inp" placeholder="Search name, site or callout… e.g. Oregon, Tower" value={q} onChange={e=>setQ(e.target.value)}/></label>
     <label className="small">Game mode<select className="inp" value={modeF} onChange={e=>setModeF(e.target.value)}>{modesList.map(x=><option key={x}>{x}</option>)}</select></label>
@@ -311,16 +314,16 @@ function Maps(){
 
   {filtered.length===0 && <div className="card empty mt16"><div style={{fontSize:36}}>🗺</div><b>No maps match your filters</b><p className="small">Try clearing the search or choosing a different category/mode.</p><button className="btn mt10" onClick={()=>{setQ('');setCat('All');setModeF('All modes');setOnlyFav(false)}}>Clear filters</button></div>}
 
+  {ALL.filter((x:any)=>x.cat==='Competitive').length>0 && cat==='All' && !q.trim() && modeF==='All modes' && !onlyFav && <p className="small mt16" style={{color:'#ffb347'}}>Showing all {ALL.length} maps grouped below: Competitive first, then Other Playable, then Legacy. Scroll down past the competitive cards to see the rest, or use the buttons at the top of this page.</p>}
   <div className="grid g2 mt16">
-   {filtered.map((x:any)=>(
-    <div key={x.id} className="card" style={{borderColor:selId===x.id?'#ff7a1a':'',cursor:'pointer'}} onClick={()=>openMap(x)}>
+   {filtered.map((x:any,idx:number)=>{ const prev=(filtered[idx-1] as any); const showHead = (cat==='All'&&!q.trim()&&modeF==='All modes'&&!onlyFav) && (!prev || prev.cat!==x.cat); return (<>{showHead&&<div style={{gridColumn:'1 / -1',marginTop:idx>0?18:0}}><h3 style={{fontSize:22,margin:'2px 0'}}>{x.cat==='Competitive'?'🏆 Competitive maps':x.cat==='Other'?'🎮 Other playable maps':'🕰 Legacy / removed maps'} <span className="small">({ALL.filter((y:any)=>y.cat===x.cat).length})</span></h3></div>}<div key={x.id} className="card" style={{borderColor:selId===x.id?'#ff7a1a':'',cursor:'pointer'}} onClick={()=>openMap(x)}>
      <div className="row" style={{justifyContent:'space-between',alignItems:'flex-start'}}><div><h3 style={{fontSize:24,margin:0}}>{x.name}</h3><div className="small">{x.location} · {x.released}</div></div><button className="btn sec" style={{padding:'6px 10px'}} onClick={e=>{e.stopPropagation();toggleFav(x.id)}} title="Favourite map">{favs.includes(x.id)?'★ Faved':'☆ Fav'}</button></div>
      <div className="row mt8"><span className="badge" style={{background:catBadge(x.cat)+'66'}}>{x.cat==='Competitive'?'Competitive / Ranked pool':x.cat==='Legacy'?'Legacy / Removed':'Other Playable'}</span>{(x.modes||[]).slice(0,3).map((md:string)=><span key={md} className="badge">{md}</span>)}</div>
      <p className="small" style={{marginTop:8}}>{x.desc}</p>
      <div className="small" style={{marginTop:6}}><b style={{color:'#fff'}}>Sites:</b> {(x.sites||[]).join(' · ')}</div>
      <div className="small"><b style={{color:'#fff'}}>Floors:</b> {(x.floors||[]).join(' · ')}</div>
      <button className="btn mt10" onClick={e=>{e.stopPropagation();openMap(x)}}>{selId===x.id?'▼ Profile open below':'Open profile →'}</button>
-    </div>))}
+    </div></>); })}
   </div>
 
   <div className="card mt16" id="map-profile">
