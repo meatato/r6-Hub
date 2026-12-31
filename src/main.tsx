@@ -2,6 +2,9 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {OPERATORS,MAPS,CHALLENGE_POOL,RANKS,OP_EXTRA,WEAPONS,ATTACHMENTS,GUIDES,QUIZ,NEWS_FALLBACK} from './data'
+// Live stats config: leave empty until a stats.cc publishable key (scc_pub_...) is approved for this origin.
+const STATSCC_PUBLISHABLE_KEY = ''; // e.g. 'scc_pub_...' — publishable keys are origin-locked & read-only, safe in browser
+const STATSCC_BASE = 'https://api.stats.cc/siege';
 // Recently viewed tracker (shared)
 const pushRecent=(kind:string,label:string)=>{const r:{kind:string;label:string;when:string}[]=load('sh_recent',[]); const next=[{kind,label,when:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})},...r.filter(x=>!(x.kind===kind&&x.label===label))].slice(0,8); save('sh_recent',next)}
 import './style.css'
@@ -451,6 +454,74 @@ function Training(){
  </>
 }
 
+
+function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=>void}){
+ const [platform,setPlatform]=useState('pc'); const [uname,setUname]=useState(profile.name||'')
+ const [busy,setBusy]=useState(false); const [result,setResult]=useState<any>(null); const [err,setErr]=useState('')
+ const [linked,setLinked]=useState<any>(()=>load('sh_linked',null))
+ useEffect(()=>save('sh_linked',linked),[linked])
+ const derivedKd = result?.summary?.kd ?? result?.kd ?? result?.lifetime?.kd
+ const derivedWin = result?.summary?.winRate ?? result?.winRate
+ const lookup = async()=>{
+   setErr(''); setResult(null);
+   if(!STATSCC_PUBLISHABLE_KEY){ setErr('not_configured'); return }
+   if(!uname.trim()){ setErr('Enter a username first.'); return }
+   setBusy(true)
+   try{
+     const res = await fetch(STATSCC_BASE + '/v2/profiles/' + platform + '/' + encodeURIComponent(uname.trim()), { headers:{ 'x-api-key': STATSCC_PUBLISHABLE_KEY } })
+     const data = await res.json().catch(()=>null)
+     if(res.status===404){ setErr('Noplayer found for "'+uname+'" on '+platform+'. Check the spelling/platform, or wait a few seconds and retry (new profiles are indexed in the background).'); }
+     else if(res.ok){ setResult(data); pushRecent('player', (data?.username||uname)+' ('+platform+')') }
+     else if(res.status===429){ setErr('Rate limited — wait a few seconds and try again.') }
+     else { setErr('Stats service returned '+res.status+'. Try again shortly.') }
+   }catch(e){ setErr('Network error — check your connection and retry.') }
+   finally{ setBusy(false) }
+ }
+ const applyToProfile = ()=>{
+   if(!result) return
+   const rankName = result?.currentRank?.name || result?.rank?.name || result?.peakRank?.name || profile.rank
+   const kd = derivedKd!==undefined && derivedKd!==null ? Number(derivedKd).toFixed(2) : profile.kd
+   const wr = derivedWin!==undefined && derivedWin!==null ? (Number(derivedWin)<=1? (Number(derivedWin)*100).toFixed(1): Number(derivedWin).toFixed(1)) : profile.winrate
+   setProfile({...profile, name: result.username||uname, rank: String(rankName), kd, winrate: String(wr)})
+   setLinked({username: result.username||uname, platform, at: new Date().toLocaleString()})
+   toast('Profile updated from live lookup ✓')
+ }
+ return <div className="grid g2">
+  <div className="card hero">
+   <h3>🔎 Look up a real player</h3>
+   <p className="small">Enter a Ubisoft username + platform. If the live stats service is configured, SIEGE HUB fetches the player's level, rank and stats from stats.cc (which sources Ubisoft). No password is ever asked for or stored.</p>
+   {!STATSCC_PUBLISHABLE_KEY && <div style={{border:'1px solid #facc1588',background:'#713f1222',borderRadius:12,padding:12,marginTop:10}}>
+     <b>Live lookup is not switched on yet</b>
+     <p className="small" style={{marginTop:6}}>This needs a free <b style={{color:'#fff'}}>stats.cc publishable key</b> approved for this site's origin. Until then the form below stays honest — it will not invent K/D or rank. Steps are in the project README / chat. Your manually entered profile (Dashboard/Settings) keeps working exactly as before.</p>
+   </div>}
+   <label className="small" style={{display:'block',marginTop:12}}>Platform
+     <select className="inp" value={platform} onChange={e=>setPlatform(e.target.value)}>
+       <option value="pc">PC (Ubisoft / Steam)</option><option value="xbox">Xbox</option><option value="playstation">PlayStation</option>
+     </select></label>
+   <label className="small" style={{display:'block',marginTop:10}}>Username<input className="inp" value={uname} onChange={e=>setUname(e.target.value)} placeholder="e.g. meatato" onKeyDown={e=>{if(e.key==='Enter')lookup()}}/></label>
+   <button className="btn" style={{marginTop:12}} disabled={busy} onClick={lookup}>{busy?'Searching…':'Search player'}</button>
+   {err==='not_configured' && STATSCC_PUBLISHABLE_KEY==='' && <p className="small" style={{marginTop:10,color:'#facc15'}}>⚠ Live lookup isn't configured on this deployment yet (no publishable key). Nothing was fetched and no stats were invented.</p>}
+   {err && err!=='not_configured' && <p className="small" style={{marginTop:10,color:'#f87171'}}>{err}</p>}
+   {linked && <p className="small" style={{marginTop:10}}>✓ Linked account: <b style={{color:'#fff'}}>{linked.username}</b> ({linked.platform}) · {linked.at}</p>}
+  </div>
+  <div className="card">
+   <h3>Result</h3>
+   {!result && <p className="small">No live result yet. {STATSCC_PUBLISHABLE_KEY?'Search a username to load real stats here.':'Once the stats.cc key is approved and pasted into the config in code (see chat), results will appear here with rank, level, K/D and win rate from the service — never guessed.'}</p>}
+   {result && <div>
+     <div className="row" style={{justifyContent:'space-between'}}><div><h3 style={{fontSize:26,margin:0}}>{result.username||uname}</h3><div className="small">{platform.toUpperCase()} · Level {result.level ?? '—'} {result.is_cheating_banned?'· ⚠ banned per source':''}</div></div><span className="pill">LIVE · stats.cc</span></div>
+     <div className="grid g3" style={{marginTop:12}}>
+       <div className="card pad12"><div className="label">Current rank</div><b>{result.currentRank?.name||result.rank?.name||result.peakRank?.name||'—'}</b><div className="small">Peak: {result.peakRank?.name||'—'}</div></div>
+       <div className="card pad12"><div className="label">K/D</div><b style={{fontSize:22}}>{derivedKd!==undefined&&derivedKd!==null?Number(derivedKd).toFixed(2):'—'}</b></div>
+       <div className="card pad12"><div className="label">Win rate</div><b style={{fontSize:22}}>{derivedWin!==undefined&&derivedWin!==null?(Number(derivedWin)<=1?(Number(derivedWin)*100).toFixed(1)+'%':Number(derivedWin).toFixed(1)+'%'):'—'}</b></div>
+     </div>
+     <p className="small" style={{marginTop:10}}>Source: stats.cc Siege API · fetched {new Date().toLocaleTimeString()}. Fields show only what the service returned for this profile.</p>
+     <button className="btn" style={{marginTop:8}} onClick={applyToProfile}>Use this on my profile</button>
+     {linked?.username===(result.username||uname) && <span className="badge" style={{marginLeft:8}}>✓ On your profile</span>}
+   </div>}
+  </div>
+ </div>
+}
+
 function Challenges(){
  const daySeed=new Date().toDateString(); const seedIdx=Math.abs(daySeed.split('').reduce((a,c)=>a+c.charCodeAt(0),0))
  const init=()=>load('sh_chal_'+daySeed,[0,1,4].map(i=>CHALLENGE_POOL[(seedIdx+i)%CHALLENGE_POOL.length]).map((c:any,i:number)=>({...c,id:daySeed+i,done:false})))
@@ -562,7 +633,7 @@ function Settings({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=>
  </div>
 }
 
-const NAV=[['dashboard','⬢','Dashboard'],['operators','🎯','Operators'],['maps','🗺','Map Strategies'],['squad','👥','Squad Builder'],['aim','⚡','Aim Trainer'],['loadout','🔫','Loadout Lab'],['training','🎓','Training'],['news','📰','News'],['challenges','🏆','Challenges'],['profile','👤','Profile'],['settings','⚙','Settings']] as const
+const NAV=[['dashboard','⬢','Dashboard'],['operators','🎯','Operators'],['maps','🗺','Map Strategies'],['squad','👥','Squad Builder'],['aim','⚡','Aim Trainer'],['loadout','🔫','Loadout Lab'],['training','🎓','Training'],['news','📰','News'],['player','🔎','Player Lookup'],['challenges','🏆','Challenges'],['profile','👤','Profile'],['settings','⚙','Settings']] as const
 
 function App(){
  const [page,setPage]=useState<any>('dashboard');
@@ -572,12 +643,12 @@ function App(){
  useEffect(()=>{if(!toastMsg)return; const t=setTimeout(()=>setToastMsg(''),3200); return ()=>clearTimeout(t)},[toastMsg,toastKey]);
  const [profile,setProfile]=useState<Profile>(()=>load('siegehub_profile',DEF_PROFILE))
  useEffect(()=>save('siegehub_profile',profile),[profile])
- const titles:any={dashboard:'Operator Dashboard',operators:'Operator Picker',maps:'Map Strategies',squad:'Squad Builder',aim:'Aim Trainer',challenges:'Challenge Generator',settings:'Settings',profile:'Player Profile',loadout:'Loadout Lab',training:'Training Centre',news:'News & Updates'}
+ const titles:any={dashboard:'Operator Dashboard',operators:'Operator Picker',maps:'Map Strategies',squad:'Squad Builder',aim:'Aim Trainer',challenges:'Challenge Generator',settings:'Settings',profile:'Player Profile',loadout:'Loadout Lab',training:'Training Centre',news:'News & Updates',player:'Player Lookup'}
  return <div className="layout">
   <aside className="side sidenav"><div className="brandwrap"><div className="brand">SIEGE<b>HUB</b></div><div className="tag">RAINBOW SIX COMPANION</div></div>
    {NAV.map(([k,ic,l])=><button key={k} className={page===k?'navbtn active':'navbtn'} onClick={()=>setPage(k)}><span>{ic}</span>{l}</button>)}
    <div className="playerbox" style={{marginTop:'auto'}}><div className="card pad12"><div className="label">Player</div><b>{profile.name}</b><div className="small">{profile.rank} · K/D {profile.kd}</div>
-   <div className="small" style={{marginTop:6}}>● Sample data · Saved locally</div></div></div>
+   <div className="small" style={{marginTop:6}}>● {(()=>{const l=load('sh_linked',null); return l?('Live linked: '+l.username):'Sample data · Saved locally'})()}</div></div></div>
   </aside>
   <main className="main">
    <header className="top"><div><h1>{titles[page].split(' ')[0]} <span>{titles[page].split(' ').slice(1).join(' ')}</span></h1><div className="sub">Welcome back, {profile.name} · {profile.rank} · Season stats shown are sample data</div></div><GlobalSearch go={setPage}/><span className="pill">● LIVE SITE · SAVED ON THIS DEVICE</span></header>
@@ -591,6 +662,7 @@ function App(){
    {page==='loadout'&&<LoadoutLab/>}
    {page==='training'&&<Training/>}
    {page==='news'&&<NewsPage/>}
+   {page==='player'&&<PlayerLookup profile={profile} setProfile={setProfile}/>}
    {page==='settings'&&<Settings profile={profile} setProfile={setProfile}/>}
    {toastMsg&&<div key={toastKey} role="status" style={{position:'fixed',bottom:20,left:'50%',transform:'translateX(-50%)',background:'linear-gradient(135deg,#ff7a1a,#e85d04)',color:'#fff',padding:'12px 22px',borderRadius:12,fontWeight:800,zIndex:99,boxShadow:'0 12px 32px #000a',animation:'fadeUp .3s ease both',maxWidth:'90vw',textAlign:'center'}}>{toastMsg}</div>}
    <footer className="small" style={{marginTop:28,textAlign:'center',borderTop:'1px solid #2c2c30',paddingTop:16}}>SIEGE HUB is a fan-made companion tool. Not affiliated with Ubisoft. All statistics are sample data stored locally in your browser.</footer>
