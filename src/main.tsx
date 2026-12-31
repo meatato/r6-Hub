@@ -400,10 +400,6 @@ function Maps(){
    <p className="small" style={{marginTop:6}}>Direct link to <b style={{color:'#fff'}}>{m.name}</b> on ubisoft.com — on that page use <b style={{color:'#fff'}}>Blueprints → download blueprints (.zip)</b> for the official floor plan. {m.cat==='Legacy'?'Note: legacy/removed maps may have limited or no current blueprint — that is Ubisoft’s page, not a SIEGE HUB error.':''} (Opens ubisoft.com in a new tab; SIEGE HUB doesn't host their files, and schematic pin positions above remain illustrative.)</p></div>
    {m.note&&<p className="small" style={{marginTop:8,color:'#facc15'}}>⚠ {m.note}</p>}
 
-   <h3 style={{marginTop:18}}>Bomb sites &amp; callouts</h3>
-   <div className="tabs">{(m.sites||[]).map((s:string)=><button key={s} className={curSite===s?'tab active':'tab'} onClick={()=>setSite(s)}>{s}</button>)}</div>
-   <div className="row">{(m.callouts||[]).map((c:string)=><span key={c} className="badge">{c}</span>)}</div>
-   <p className="small mt8">Selected site: <b style={{color:'#fff'}}>{curSite}</b></p>
 
    <h3 style={{marginTop:18}}>Interactive floor schematic — {floorName}</h3>
    <p className="small">Schematic overview (not an official floor plan — room shapes are illustrative). Switch floors, zoom, and click the board to drop your own Attack/Defence markers for the selected site.</p>
