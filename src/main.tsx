@@ -240,6 +240,34 @@ function Operators(){
  </>
 }
 
+function MapVisual({m,curSite,onSite}:{m:any;curSite:string;onSite:(s:string)=>void}){
+ const sites:string[] = m?.sites||[];
+ const isNone = sites.length===0 || sites.some((s:string)=>/Unavailable|None —|verify/i.test(s));
+ // deterministic pseudo-layout per map so each visual is distinct but stable
+ const seed = (m?.name||'').split('').reduce((a:number,c:string)=>a+c.charCodeAt(0),0);
+ const spots = sites.map((s:string,i:number)=>{
+   const x = 14 + ((seed*(i+3)*37)%62);
+   const y = 16 + ((seed*(i+5)*29)%58);
+   return {name:s,x,y};
+ });
+ return <div>
+  <div className="layoutmap" style={{height:240,cursor:'default'}}>
+   <div style={{position:'absolute',left:'4%',top:'6%'}} className="small">⬆ NORTH · {m?.name} — schematic (not official plan)</div>
+   <div style={{position:'absolute',right:'4%',top:'6%'}} className="small">{isNone?'No standard bomb sites':sites.length+' bomb site(s)'}</div>
+   {/* corridor hints */}
+   <div style={{position:'absolute',left:'6%',top:'48%',width:'88%',height:10,background:'#ffffff10',borderRadius:6}}/>
+   <div style={{position:'absolute',left:'48%',top:'10%',width:10,height:'80%',background:'#ffffff10',borderRadius:6}}/>
+   {isNone ? <div style={{position:'absolute',inset:0,display:'grid',placeItems:'center',textAlign:'center'}}><div><div style={{fontSize:28}}>🗺</div><p className="small">No standard bomb sites on this map<br/>(see profile note — not invented)</p></div></div>
+   : spots.map((p:any,i:number)=>{
+     const active = p.name===curSite;
+     return <button key={p.name} onClick={()=>onSite(p.name)} title={p.name} style={{position:'absolute',left:p.x+'%',top:p.y+'%',transform:'translate(-50%,-50%)',zIndex:2,background:active?'#ff7a1a':'#1c1c1f',color:'#fff',border:'2px solid '+(active?'#ffb347':'#ff7a1a88'),borderRadius:12,padding:'6px 9px',fontWeight:800,fontSize:12,maxWidth:'34%'}}>
+      💣 {p.name}
+     </button>})}
+   <div style={{position:'absolute',left:'4%',bottom:'6%'}} className="small">{(m?.callouts||[]).slice(0,4).join(' · ')}</div>
+  </div>
+  <p className="small" style={{marginTop:6}}>Tap a 💣 site to select it in the tactical board below. Schematic positions are illustrative — verify exact rooms in-game. Official blueprints: Ubisoft map pages (Downloads → Blueprints).</p>
+ </div>
+}
 function Maps(){
  const ALL:any[]=(MAPS_ALL||[]) as any[];
  const [cat,setCat]=useState<string>('All');
@@ -319,7 +347,7 @@ function Maps(){
    {filtered.map((x:any,idx:number)=>{ const prev=(filtered[idx-1] as any); const showHead = (cat==='All'&&!q.trim()&&modeF==='All modes'&&!onlyFav) && (!prev || prev.cat!==x.cat); return (<>{showHead&&<div style={{gridColumn:'1 / -1',marginTop:idx>0?18:0}}><h3 style={{fontSize:22,margin:'2px 0'}}>{x.cat==='Competitive'?'🏆 Competitive maps':x.cat==='Other'?'🎮 Other playable maps':'🕰 Legacy / removed maps'} <span className="small">({ALL.filter((y:any)=>y.cat===x.cat).length})</span></h3></div>}<div key={x.id} className="card" style={{borderColor:selId===x.id?'#ff7a1a':'',cursor:'pointer'}} onClick={()=>openMap(x)}>
      <div className="row" style={{justifyContent:'space-between',alignItems:'flex-start'}}><div><h3 style={{fontSize:24,margin:0}}>{x.name}</h3><div className="small">{x.location} · {x.released}</div></div><button className="btn sec" style={{padding:'6px 10px'}} onClick={e=>{e.stopPropagation();toggleFav(x.id)}} title="Favourite map">{favs.includes(x.id)?'★ Faved':'☆ Fav'}</button></div>
      <div className="row mt8"><span className="badge" style={{background:catBadge(x.cat)+'66'}}>{x.cat==='Competitive'?'Competitive / Ranked pool':x.cat==='Legacy'?'Legacy / Removed':'Other Playable'}</span>{(x.modes||[]).slice(0,3).map((md:string)=><span key={md} className="badge">{md}</span>)}</div>
-     <p className="small" style={{marginTop:8}}>{x.desc}</p>
+     <p className="small" style={{marginTop:8}}>{x.desc}</p><div className="row mt8"><span className="badge">💣 {(x.sites||[]).length} bomb site(s)</span><span className="small">{(x.sites||[])[0]||'No standard sites'}</span><span className="badge">🏢 {(x.floors||[]).length} floors</span></div>
      <div className="small" style={{marginTop:6}}><b style={{color:'#fff'}}>Sites:</b> {(x.sites||[]).join(' · ')}</div>
      <div className="small"><b style={{color:'#fff'}}>Floors:</b> {(x.floors||[]).join(' · ')}</div>
      <button className="btn mt10" onClick={e=>{e.stopPropagation();openMap(x)}}>{selId===x.id?'▼ Profile open below':'Open profile →'}</button>
@@ -333,6 +361,7 @@ function Maps(){
    </div>
    <p style={{lineHeight:1.7,marginTop:10}}>{m.desc}</p>
    <div className="row mt8">{(m.modes||[]).map((md:string)=><span key={md} className="badge">{md}</span>)}<span className="pill">{(m.floors||[]).length} floor(s)</span></div>
+   <div style={{marginTop:12}}><MapVisual m={m} curSite={curSite} onSite={setSite}/><p className="small" style={{marginTop:6}}>Want the official plan? Ubisoft publishes free blueprints per map — open the <a href="https://www.ubisoft.com/en-us/game/rainbow-six/siege/game-info/maps" target="_blank" rel="noreferrer" style={{color:'#ffb347',fontWeight:800}}>official maps page</a>, pick {m.name}, then <b style={{color:'#fff'}}>Blueprints → download blueprints (.zip)</b>. (Link opens ubisoft.com; SIEGE HUB doesn't host their files.)</p></div>
    {m.note&&<p className="small" style={{marginTop:8,color:'#facc15'}}>⚠ {m.note}</p>}
 
    <h3 style={{marginTop:18}}>Bomb sites &amp; callouts</h3>
