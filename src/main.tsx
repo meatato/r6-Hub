@@ -1,6 +1,7 @@
 
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
+import JSZip from 'jszip';
 import {OPERATORS,MAPS,MAPS_ALL,CHALLENGE_POOL,RANKS,OP_EXTRA,WEAPONS,ATTACHMENTS,GUIDES,QUIZ,NEWS_FALLBACK} from './data'
 // Live stats config: leave empty until a stats.cc publishable key (scc_pub_...) is approved for this origin.
 const STATSCC_PUBLISHABLE_KEY = ''; // e.g. 'scc_pub_...' — publishable keys are origin-locked & read-only, safe in browser
@@ -285,6 +286,26 @@ function Maps(){
  const [floor,setFloor]=useState(0);
  const [zoom,setZoom]=useState(1);
  const [bpImg,setBpImg]=useState<string>('');
+ const [bpParts,setBpParts]=useState<{name:string;url:string}[]>([]);
+ const [bpBusy,setBpBusy]=useState(false);
+ const [bpErr,setBpErr]=useState('');
+ const loadOfficialBlueprint=async()=>{
+   const url=bpUrlFor(m); if(!url){ setBpErr('No official blueprint ZIP is published for '+m.name+'.'); return }
+   setBpBusy(true); setBpErr('');
+   try{
+     const res=await fetch(url); if(!res.ok) throw new Error('HTTP '+res.status);
+     const buf=await res.arrayBuffer();
+     const zip=await JSZip.loadAsync(buf);
+     const imgs=Object.values(zip.files).filter((f:any)=>!f.dir && /\.(png|jpe?g|webp)$/i.test(f.name));
+     imgs.sort((a:any,b:any)=>a.name.localeCompare(b.name));
+     const parts:any[]=[];
+     for(const f of imgs as any[]){ const blob=await f.async('blob'); parts.push({name:f.name.split('/').pop(), url:URL.createObjectURL(blob)}) }
+     if(!parts.length) throw new Error('no images in zip');
+     setBpParts(parts); setBpImg(parts[0].url); setBpName(parts[0].name);
+     toast('Official '+m.name+' blueprint loaded ✓ '+parts.length+' floor image(s)');
+   }catch(e:any){ setBpErr('Could not load the official blueprint just now ('+(e?.message||'network')+'). Use Load-my-image below, or the Ubisoft link above.'); }
+   finally{ setBpBusy(false) }
+ };
  const [bpName,setBpName]=useState<string>('');
  const onBpFile=(e:any)=>{ const f=e.target.files?.[0]; if(!f) return; if(!/^image\//.test(f.type)){ toast('Please choose an image file (PNG/JPG/WebP)'); return } const rd=new FileReader(); rd.onload=()=>{ setBpImg(String(rd.result||'')); setBpName(f.name); toast('Blueprint loaded on this device ✓') }; rd.readAsDataURL(f) };
  const [note,setNote]=useState(''); const [saved,setSaved]=useState<any[]>(()=>load('sh_strats',[]));
@@ -296,7 +317,7 @@ function Maps(){
  const m:any = ALL.find((x:any)=>x.id===selId) || ALL[0];
  const curSite = (m?.sites||[]).includes(site) ? site : (m?.sites?.[0]||'—');
  const toggleFav=(id:string)=>setFavs(favs.includes(id)?favs.filter(x=>x!==id):[...favs,id]);
- const openMap=(mm:any)=>{ setSelId(mm.id); setSite(mm.sites?.[0]||''); setFloor(0); setZoom(1); setBpImg(''); setBpName(''); pushRecent('map', mm.name) };
+ const openMap=(mm:any)=>{ setSelId(mm.id); setSite(mm.sites?.[0]||''); setFloor(0); setZoom(1); setBpImg(''); setBpName(''); setBpParts([]); setBpErr(''); pushRecent('map', mm.name) };
  const modesList = ['All modes','Ranked','Unranked','Quick Match','Team Deathmatch'];
  let filtered = ALL.slice();
  if(cat==='Competitive') filtered=filtered.filter((x:any)=>x.cat==='Competitive');
@@ -328,6 +349,9 @@ function Maps(){
    return map[mm?.id] || mm?.id || ''
  };
  const ubiUrl=(mm:any)=>{ const s=ubiSlug(mm); return s?('https://www.ubisoft.com/en-us/game/rainbow-six/siege/game-info/maps/'+s):'https://www.ubisoft.com/en-us/game/rainbow-six/siege/game-info/maps' };
+ const BP_BASE='https://ubistatic-a.ubisoft.com/0106/gamesites/rainbow6/blueprints/';
+ const bpFile:any={bank:'r6-maps-bank-blueprints.zip',border:'r6-maps-border-blueprints.zip','calypso-casino':'r6-maps-calypso-casino-blueprints.zip',chalet:'r6-maps-chalet-blueprints.zip','close-quarter':'r6-maps-closequarter-blueprints_june22.zip',clubhouse:'r6-maps-clubhouse-blueprints.zip',coastline:'r6-maps-coastline-blueprints.zip',consulate:'r6-maps-consulate-blueprints_may23.zip','emerald-plains':'r6-maps-emeraldplains-blueprints.zip',favela:'r6-maps-favela-blueprints.zip',fortress:'r6-maps-fortress-blueprints.zip',hereford:'r6-maps-hereford-blueprints.zip',house:'r6-maps-house-blueprints.zip',kafe:'r6-maps-kafe-blueprints.zip',kanal:'r6-maps-kanal-blueprints.zip',lair:'r6-maps-lair-blueprints.zip','nighthaven-labs':'r6-maps-nighthavenlabs-blueprints.zip',oregon:'r6-maps-oregon-blueprints.zip',outback:'r6-maps-outback-blueprints.zip','presidential-plane':'r6-maps-plane-blueprints.zip',skyscraper:'r6-maps-skyscraper-blueprints.zip','stadium-alpha':'r6-maps-stadiumalpha-blueprints.zip','stadium-bravo':'r6-maps-stadiumbravo-blueprints.zip','theme-park':'r6-maps-themepark-blueprints.zip',tower:'r6-maps-tower-blueprints.zip',villa:'r6-maps-villa-blueprints.zip',yacht:'r6-maps-yacht-blueprints.zip'};
+ const bpUrlFor=(mm:any)=>{ const f=bpFile[mm?.id]; return f?BP_BASE+f:null };
  const catBadge=(c:string)=> c==='Competitive'?'#14532d':c==='Legacy'?'#7f1d1d':'#713f12';
  if(!m) return <div className="card empty"><b>No maps loaded</b><p className="small">Map data failed to load on this device — reload the page.</p></div>;
  return <>
@@ -384,10 +408,14 @@ function Maps(){
    <h3 style={{marginTop:18}}>Interactive floor schematic — {floorName}</h3>
    <p className="small">Schematic overview (not an official floor plan — room shapes are illustrative). Switch floors, zoom, and click the board to drop your own Attack/Defence markers for the selected site.</p>
    <div className="row mt8" style={{flexWrap:'wrap'}}>
-     <label className="btn sec" style={{cursor:'pointer',display:'inline-flex',alignItems:'center'}}>📂 Load my Ubisoft blueprint image for {m.name}<input type="file" accept="image/*" style={{display:'none'}} onChange={onBpFile}/></label>
+     <button className="btn" disabled={bpBusy} onClick={loadOfficialBlueprint}>{bpBusy?'Loading blueprint…':'⚡ Load official blueprint (1 tap)'}</button>
+     <a className="btn sec" href={ubiUrl(m)} target="_blank" rel="noreferrer">🌐 Ubisoft page ↗</a>
+     <label className="btn sec" style={{cursor:'pointer',display:'inline-flex',alignItems:'center'}}>📂 Load my image for {m.name}<input type="file" accept="image/*" style={{display:'none'}} onChange={onBpFile}/></label>
      {bpImg&&<><span className="badge">✓ {bpName}</span><button className="btn sec btnsm" onClick={()=>{setBpImg('');setBpName('')}}>Remove blueprint</button></>}
-     <span className="small">Get one free via the <b style={{color:'#fff'}}>⬇ Get blueprints</b> button above → unzip → load the floor image here. It stays on your device (memory only — never uploaded or saved).</span>
+     <span className="small"><b style={{color:'#fff'}}>⚡ 1-tap</b> fetches Ubisoft's official ZIP in your browser and loads it here — no download/unzip needed. Or load your own image. Both stay on your device (memory only).</span>
    </div>
+   {bpErr&&<p className="small" style={{marginTop:6,color:'#f87171'}}>⚠ {bpErr}</p>}
+   {bpParts.length>0&&<div className="row mt8" style={{flexWrap:'wrap'}}><span className="small">Blueprint sheets ({bpParts.length}):</span>{bpParts.map((p:any,i:number)=><button key={i} className={bpImg===p.url?'btn btnsm':'btn sec btnsm'} onClick={()=>{setBpImg(p.url);setBpName(p.name)}}>{p.name}</button>)}</div>}
    <div className="tabs">{floorsArr.map((f:string,i:number)=><button key={f} className={floor===i?'tab active':'tab'} onClick={()=>{setFloor(i);setZoom(1)}}>{f}</button>)}
     <button className="btn sec" onClick={()=>setZoom(Math.max(0.6,+(zoom-0.2).toFixed(1)))}>− Zoom</button><span className="small">{Math.round(zoom*100)}%</span><button className="btn sec" onClick={()=>setZoom(Math.min(2.5,+(zoom+0.2).toFixed(1)))}>+ Zoom</button></div>
    <div className="tabs"><button className={sideTab==='Attack'?'tab active':'tab'} onClick={()=>setSideTab('Attack')}>⚔ Attack</button><button className={sideTab==='Defence'?'tab active':'tab'} onClick={()=>setSideTab('Defence')}>🛡 Defence</button></div>
