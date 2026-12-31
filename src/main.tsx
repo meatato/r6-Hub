@@ -513,8 +513,8 @@ function ProfilePage({profile,setProfile}:{profile:Profile;setProfile:(p:Profile
 function NewsPage(){
  const [items,setItems]=useState<any[]>(NEWS_FALLBACK)
  return <>
-  <div className="card hero"><h3>📰 Siege News & Updates</h3><p className="small">No live feed is connected in this offline build, so nothing here is presented as current patch news. Use the official Rainbow Six Siege channels for live announcements. SIEGE HUB never invents patch notes or statistics.</p>
-   <div className="row mt8"><span className="pill">● OFFLINE FALLBACK — NOT LIVE</span><a className="btn" style={{textDecoration:'none'}} href="https://www.ubisoft.com/en-us/game/rainbow-six/siege" target="_blank" rel="noreferrer">Official Siege site ↗</a></div></div>
+  <div className="card hero"><h3>📰 Siege News & Updates</h3><p className="small">No live news feed is connected yet, so nothing here is presented as current patch news. Use the official Rainbow Six Siege channels for live announcements. SIEGE HUB never invents patch notes or statistics.</p>
+   <div className="row mt8"><span className="pill">● LIVE SITE · NEWS FEED NOT CONNECTED</span><a className="btn" style={{textDecoration:'none'}} href="https://www.ubisoft.com/en-us/game/rainbow-six/siege" target="_blank" rel="noreferrer">Official Siege site ↗</a></div></div>
   <div className="grid g2 mt16">{items.map((n,i)=>(
    <article className="card" key={i}><div className="label">{n.source} · {n.date}</div><h3>{n.title}</h3><p className="small line17">{n.text}</p></article>))}
   </div>
@@ -580,7 +580,7 @@ function App(){
    <div className="small" style={{marginTop:6}}>● Sample data · Saved locally</div></div></div>
   </aside>
   <main className="main">
-   <header className="top"><div><h1>{titles[page].split(' ')[0]} <span>{titles[page].split(' ').slice(1).join(' ')}</span></h1><div className="sub">Welcome back, {profile.name} · {profile.rank} · Season stats shown are sample data</div></div><GlobalSearch go={setPage}/><span className="pill">● OFFLINE · LOCAL DATA</span></header>
+   <header className="top"><div><h1>{titles[page].split(' ')[0]} <span>{titles[page].split(' ').slice(1).join(' ')}</span></h1><div className="sub">Welcome back, {profile.name} · {profile.rank} · Season stats shown are sample data</div></div><GlobalSearch go={setPage}/><span className="pill">● LIVE SITE · SAVED ON THIS DEVICE</span></header>
    {page==='dashboard'&&<Dashboard profile={profile} setProfile={setProfile}/>}
    {page==='operators'&&<Operators/>}
    {page==='maps'&&<Maps/>}
