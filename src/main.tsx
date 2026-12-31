@@ -299,9 +299,9 @@ function Maps(){
      const imgs=Object.values(zip.files).filter((f:any)=>!f.dir && /\.(png|jpe?g|webp)$/i.test(f.name));
      imgs.sort((a:any,b:any)=>a.name.localeCompare(b.name));
      const parts:any[]=[];
-     for(const f of imgs as any[]){ const blob=await f.async('blob'); parts.push({name:f.name.split('/').pop(), url:URL.createObjectURL(blob)}) }
+     for(const f of imgs as any[]){ const blob=await f.async('blob'); const fn=f.name.split('/').pop()||''; const numM=fn.match(/-(\d+)\.[a-z]+$/i); parts.push({name:fn, url:URL.createObjectURL(blob), sheet: numM?Number(numM[1]):null}) }
      if(!parts.length) throw new Error('no images in zip');
-     setBpParts(parts); setBpImg(parts[0].url); setBpName(parts[0].name);
+     setBpParts(parts); const first=parts.find((p:any)=>p.sheet===floor+1)||parts[0]; setBpImg(first.url); setBpName(first.name);
      toast('Official '+m.name+' blueprint loaded ✓ '+parts.length+' floor image(s)');
    }catch(e:any){ setBpErr('Could not load the official blueprint just now ('+(e?.message||'network')+'). Use Load-my-image below, or the Ubisoft link above.'); }
    finally{ setBpBusy(false) }
@@ -415,8 +415,8 @@ function Maps(){
      <span className="small"><b style={{color:'#fff'}}>⚡ 1-tap</b> fetches Ubisoft's official ZIP in your browser and loads it here — no download/unzip needed. Or load your own image. Both stay on your device (memory only).</span>
    </div>
    {bpErr&&<p className="small" style={{marginTop:6,color:'#f87171'}}>⚠ {bpErr}</p>}
-   {bpParts.length>0&&<div className="row mt8" style={{flexWrap:'wrap'}}><span className="small">Blueprint sheets ({bpParts.length}):</span>{bpParts.map((p:any,i:number)=><button key={i} className={bpImg===p.url?'btn btnsm':'btn sec btnsm'} onClick={()=>{setBpImg(p.url);setBpName(p.name)}}>{p.name}</button>)}</div>}
-   <div className="tabs">{floorsArr.map((f:string,i:number)=><button key={f} className={floor===i?'tab active':'tab'} onClick={()=>{setFloor(i);setZoom(1)}}>{f}</button>)}
+   {bpParts.length>0&&<div className="row mt8" style={{flexWrap:'wrap'}}><span className="small">Blueprint sheets ({bpParts.length}):</span>{bpParts.map((p:any,i:number)=>{ const fl = p.sheet? floorsArr[p.sheet-1] : null; return <button key={i} className={bpImg===p.url?'btn btnsm':'btn sec btnsm'} onClick={()=>{setBpImg(p.url);setBpName(p.name); if(p.sheet && floorsArr[p.sheet-1]) setFloor(p.sheet-1)}} title={fl?('Show '+fl):p.name}>{fl?('Sheet '+p.sheet+' · '+fl):('Sheet '+(i+1))}</button>})}</div>}
+   <div className="tabs">{floorsArr.map((f:string,i:number)=><button key={f} className={floor===i?'tab active':'tab'} onClick={()=>{setFloor(i);setZoom(1); const p=(bpParts as any[]).find((x:any)=>x.sheet===i+1); if(p){setBpImg(p.url);setBpName(p.name)} }}>{f}{bpParts.length?((bpParts as any[]).some((x:any)=>x.sheet===i+1)?' · Sheet '+(i+1):'') : ''}</button>)}
     <button className="btn sec" onClick={()=>setZoom(Math.max(0.6,+(zoom-0.2).toFixed(1)))}>− Zoom</button><span className="small">{Math.round(zoom*100)}%</span><button className="btn sec" onClick={()=>setZoom(Math.min(2.5,+(zoom+0.2).toFixed(1)))}>+ Zoom</button></div>
    <div className="tabs"><button className={sideTab==='Attack'?'tab active':'tab'} onClick={()=>setSideTab('Attack')}>⚔ Attack</button><button className={sideTab==='Defence'?'tab active':'tab'} onClick={()=>setSideTab('Defence')}>🛡 Defence</button></div>
    <div style={{overflow:'auto',borderRadius:16}}>
@@ -424,7 +424,7 @@ function Maps(){
      onTouchMove={(e:any)=>{if(dragId){const t=e.touches[0]; onMove({clientX:t.clientX,clientY:t.clientY,currentTarget:e.currentTarget})}}} onTouchEnd={()=>setDragId(null)}>
     {bpImg&&<img src={bpImg} alt={'Official blueprint loaded by you for '+m.name} style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'contain',opacity:0.92,pointerEvents:'none'}}/>}
     <div className="sitezone" style={{left:(12+siteIdx*24)+'%',top:'26%',width:'24%',height:'44%'}}><span className="small" style={{position:'absolute',top:6,left:8,color:'#ffb9c0'}}>{curSite}</span></div>
-    <div style={{position:'absolute',left:'4%',top:'8%'}} className="small">⬆ NORTH · {floorName}</div>
+    <div style={{position:'absolute',left:'4%',top:'8%'}} className="small">⬆ NORTH · {floorName}{bpImg?' · '+(bpName||'blueprint'):''}</div>
     <div style={{position:'absolute',left:'4%',bottom:'8%'}} className="small">Callouts: {(m.callouts||[]).slice(0,3).join(' · ')}</div>
     {mapMarkers.map((mk:any)=>(
      <div key={mk.id} className="marker" style={{left:mk.x+'%',top:mk.y+'%',background:mk.side==='Attack'?'#ff7a1a':'#2563eb'}}
