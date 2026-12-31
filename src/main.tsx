@@ -419,7 +419,7 @@ function Maps(){
    <div className="layoutmap" style={{transform:'scale('+zoom+')',transformOrigin:'top left',minWidth:'100%'}} onClick={addMarker} onMouseMove={onMove} onMouseUp={()=>setDragId(null)} onMouseLeave={()=>setDragId(null)}
      onTouchMove={(e:any)=>{if(dragId){const t=e.touches[0]; onMove({clientX:t.clientX,clientY:t.clientY,currentTarget:e.currentTarget})}}} onTouchEnd={()=>setDragId(null)}>
     {bpImg&&<img src={bpImg} alt={'Official blueprint loaded by you for '+m.name} style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'contain',opacity:0.92,pointerEvents:'none'}}/>}
-    <div className="sitezone" style={{left:(12+siteIdx*24)+'%',top:'26%',width:'24%',height:'44%'}}><span className="small" style={{position:'absolute',top:6,left:8,color:'#ffb9c0'}}>{curSite}</span></div>
+    
     <div style={{position:'absolute',left:'4%',top:'8%'}} className="small">⬆ NORTH · {floorName}{bpImg?' · '+(bpName||'blueprint'):''}</div>
     <div style={{position:'absolute',left:'4%',bottom:'8%'}} className="small">Callouts: {(m.callouts||[]).slice(0,3).join(' · ')}</div>
     {mapMarkers.map((mk:any)=>(
