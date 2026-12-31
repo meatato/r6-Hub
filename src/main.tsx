@@ -393,7 +393,7 @@ function Maps(){
    </div>
    <p style={{lineHeight:1.7,marginTop:10}}>{m.desc}</p>
    <div className="row mt8">{(m.modes||[]).map((md:string)=><span key={md} className="badge">{md}</span>)}<span className="pill">{(m.floors||[]).length} floor(s)</span></div>
-   <div style={{marginTop:12}}><MapVisual m={m} curSite={curSite} onSite={setSite}/><div className="row mt8">
+   <div style={{marginTop:12}}><div className="row mt8">
      <a className="btn" href={ubiUrl(m)} target="_blank" rel="noreferrer">🌐 Official Ubisoft page — {m.name} ↗</a>
      <a className="btn sec" href={ubiUrl(m)} target="_blank" rel="noreferrer">⬇ Get blueprints (.zip) on Ubisoft ↗</a>
    </div>
