@@ -320,6 +320,11 @@ function Maps(){
  const siteIdx=Math.max(0,(m?.sites||[]).indexOf(curSite));
  const floorsArr:string[] = m?.floors||['Ground'];
  const floorName = floorsArr[Math.min(floor,floorsArr.length-1)]||'Ground';
+ const ubiSlug=(mm:any)=>{
+   const map:any={kafe:'kafe-dostoyevsky',hereford:'hereford-base','presidential-plane':'presidential-plane','close-quarter':'close-quarter',district:'district','stadium-alpha':'stadium-alpha','stadium-bravo':'stadium-bravo','emerald-plains':'emerald-plains','nighthaven-labs':'nighthaven-labs','calypso-casino':'calypso-casino'};
+   return map[mm?.id] || mm?.id || ''
+ };
+ const ubiUrl=(mm:any)=>{ const s=ubiSlug(mm); return s?('https://www.ubisoft.com/en-us/game/rainbow-six/siege/game-info/maps/'+s):'https://www.ubisoft.com/en-us/game/rainbow-six/siege/game-info/maps' };
  const catBadge=(c:string)=> c==='Competitive'?'#14532d':c==='Legacy'?'#7f1d1d':'#713f12';
  if(!m) return <div className="card empty"><b>No maps loaded</b><p className="small">Map data failed to load on this device — reload the page.</p></div>;
  return <>
@@ -347,7 +352,7 @@ function Maps(){
    {filtered.map((x:any,idx:number)=>{ const prev=(filtered[idx-1] as any); const showHead = (cat==='All'&&!q.trim()&&modeF==='All modes'&&!onlyFav) && (!prev || prev.cat!==x.cat); return (<>{showHead&&<div style={{gridColumn:'1 / -1',marginTop:idx>0?18:0}}><h3 style={{fontSize:22,margin:'2px 0'}}>{x.cat==='Competitive'?'🏆 Competitive maps':x.cat==='Other'?'🎮 Other playable maps':'🕰 Legacy / removed maps'} <span className="small">({ALL.filter((y:any)=>y.cat===x.cat).length})</span></h3></div>}<div key={x.id} className="card" style={{borderColor:selId===x.id?'#ff7a1a':'',cursor:'pointer'}} onClick={()=>openMap(x)}>
      <div className="row" style={{justifyContent:'space-between',alignItems:'flex-start'}}><div><h3 style={{fontSize:24,margin:0}}>{x.name}</h3><div className="small">{x.location} · {x.released}</div></div><button className="btn sec" style={{padding:'6px 10px'}} onClick={e=>{e.stopPropagation();toggleFav(x.id)}} title="Favourite map">{favs.includes(x.id)?'★ Faved':'☆ Fav'}</button></div>
      <div className="row mt8"><span className="badge" style={{background:catBadge(x.cat)+'66'}}>{x.cat==='Competitive'?'Competitive / Ranked pool':x.cat==='Legacy'?'Legacy / Removed':'Other Playable'}</span>{(x.modes||[]).slice(0,3).map((md:string)=><span key={md} className="badge">{md}</span>)}</div>
-     <p className="small" style={{marginTop:8}}>{x.desc}</p><div className="row mt8"><span className="badge">💣 {(x.sites||[]).length} bomb site(s)</span><span className="small">{(x.sites||[])[0]||'No standard sites'}</span><span className="badge">🏢 {(x.floors||[]).length} floors</span></div>
+     <p className="small" style={{marginTop:8}}>{x.desc}</p><div className="row mt8"><span className="badge">💣 {(x.sites||[]).length} bomb site(s)</span><span className="small">{(x.sites||[])[0]||'No standard sites'}</span><a href={ubiUrl(x)} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} className="badge" title="Official Ubisoft page">🌐 Ubisoft ↗</a><span className="badge">🏢 {(x.floors||[]).length} floors</span></div>
      <div className="small" style={{marginTop:6}}><b style={{color:'#fff'}}>Sites:</b> {(x.sites||[]).join(' · ')}</div>
      <div className="small"><b style={{color:'#fff'}}>Floors:</b> {(x.floors||[]).join(' · ')}</div>
      <button className="btn mt10" onClick={e=>{e.stopPropagation();openMap(x)}}>{selId===x.id?'▼ Profile open below':'Open profile →'}</button>
@@ -361,7 +366,11 @@ function Maps(){
    </div>
    <p style={{lineHeight:1.7,marginTop:10}}>{m.desc}</p>
    <div className="row mt8">{(m.modes||[]).map((md:string)=><span key={md} className="badge">{md}</span>)}<span className="pill">{(m.floors||[]).length} floor(s)</span></div>
-   <div style={{marginTop:12}}><MapVisual m={m} curSite={curSite} onSite={setSite}/><p className="small" style={{marginTop:6}}>Want the official plan? Ubisoft publishes free blueprints per map — open the <a href="https://www.ubisoft.com/en-us/game/rainbow-six/siege/game-info/maps" target="_blank" rel="noreferrer" style={{color:'#ffb347',fontWeight:800}}>official maps page</a>, pick {m.name}, then <b style={{color:'#fff'}}>Blueprints → download blueprints (.zip)</b>. (Link opens ubisoft.com; SIEGE HUB doesn't host their files.)</p></div>
+   <div style={{marginTop:12}}><MapVisual m={m} curSite={curSite} onSite={setSite}/><div className="row mt8">
+     <a className="btn" href={ubiUrl(m)} target="_blank" rel="noreferrer">🌐 Official Ubisoft page — {m.name} ↗</a>
+     <a className="btn sec" href={ubiUrl(m)} target="_blank" rel="noreferrer">⬇ Get blueprints (.zip) on Ubisoft ↗</a>
+   </div>
+   <p className="small" style={{marginTop:6}}>Direct link to <b style={{color:'#fff'}}>{m.name}</b> on ubisoft.com — on that page use <b style={{color:'#fff'}}>Blueprints → download blueprints (.zip)</b> for the official floor plan. {m.cat==='Legacy'?'Note: legacy/removed maps may have limited or no current blueprint — that is Ubisoft’s page, not a SIEGE HUB error.':''} (Opens ubisoft.com in a new tab; SIEGE HUB doesn't host their files, and schematic pin positions above remain illustrative.)</p></div>
    {m.note&&<p className="small" style={{marginTop:8,color:'#facc15'}}>⚠ {m.note}</p>}
 
    <h3 style={{marginTop:18}}>Bomb sites &amp; callouts</h3>
