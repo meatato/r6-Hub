@@ -76,12 +76,12 @@ function Dashboard({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=
    </>})()}
   <div className="row" style={{marginBottom:14}}>{[['Operators','operators'],['Loadout Lab','loadout'],['Aim Trainer','aim'],['Challenges','challenges'],['Training','training'],['Maps','maps']].map(([l,p]:any)=><button key={p} className="btn sec" style={{padding:'9px 14px'}} onClick={()=>{const ev=new CustomEvent('sh-nav',{detail:p});window.dispatchEvent(ev)}}>⚡ {l}</button>)}</div>
   {!hasLiveStats && <div className="card" style={{marginBottom:16,borderColor:'#facc1588'}}><div className="row" style={{justifyContent:'space-between'}}><div><b style={{color:'#facc15'}}>No live account linked on this device yet</b><div className="small">The numbers below are your <b style={{color:'#fff'}}>manually typed</b> profile values (Settings) — they only change to real Ubisoft/stats.cc data after a successful Player Lookup <b style={{color:'#fff'}}>in this browser</b> with a working scc_pub_ key. Searching without a valid key, or on another device/browser, won't link here.</div></div><button className="btn" onClick={()=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:'player'}))}>Link my account</button></div></div>}
-  {hasLiveStats && <div className="card hero" style={{marginBottom:16}}><div className="row" style={{justifyContent:'space-between'}}><div><b>🔗 Live account linked: {linked.username}</b><div className="small">{(linked.platform||'').toUpperCase()} · Rank {linked.rank||'—'} · Peak {linked.peak||'—'} · Level {linked.level??'—'} · Linked {linked.at||''}</div></div><button className="btn sec" onClick={()=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:'player'}))}>Manage link</button></div></div>}
+  {hasLiveStats && <div className="card hero" style={{marginBottom:16}}><div className="row" style={{justifyContent:'space-between'}}><div><b>🔗 Live account linked: {linked.username}</b><div className="small">{(linked.platform||'').toUpperCase()} · Rank {linked.rank||'—'} · Peak {linked.peak||'—'} · Level {linked.level??'—'}{linked.soloRank?' · Solo/Duo '+linked.soloRank:''}{linked.totalGames!==undefined&&linked.totalGames!==null?' · '+linked.totalGames+' total games':''}{linked.favOp?' · ★ Favourite: '+linked.favOp:''} · Linked {linked.at||''}</div></div><button className="btn sec" onClick={()=>window.dispatchEvent(new CustomEvent('sh-nav',{detail:'player'}))}>Manage link</button></div></div>}
   <section className="grid g4">
-   <div className="card"><div className="label">Current Rank</div><div className="big">{dispRank}</div><div className="small">{hasLiveStats?('Live · '+linked.username+' ('+(linked.platform||'').toUpperCase()+')'):'Not linked yet — see Player Lookup'}</div></div>
+   <div className="card"><div className="label">Current Rank</div><div className="big">{dispRank}</div><div className="small">{hasLiveStats?('Live · '+linked.username+' ('+(linked.platform||'').toUpperCase()+')'+(linked.soloRank?' · Solo/Duo: '+linked.soloRank:'')):'Not linked yet — see Player Lookup'}</div></div>
    <div className="card"><div className="label">K/D Ratio</div><div className="big">{hasLiveStats?dispKd:kdAnim.toFixed(2)}</div><div className="small">{hasLiveStats?'Live ranked K/D (stats.cc)':'Manual profile value — link your account for live'}</div></div>
    <div className="card"><div className="label">Win Rate</div><div className="big">{hasLiveStats?dispWr:wrAnim.toFixed(1)}%</div><div className="small">{hasLiveStats?'Live ranked win rate (stats.cc)':'Manual profile value — link your account for live'}</div></div>
-   <div className="card"><div className="label">Matches Played</div><div className="big">{hasLiveStats?dispMatches:Math.round(mAnim)}</div><div className="small">{hasLiveStats?'Live ranked matches (stats.cc)':'Manual profile value'}</div></div>
+   <div className="card"><div className="label">Matches Played</div><div className="big">{hasLiveStats?(linked.totalGames!==undefined&&linked.totalGames!==null?linked.totalGames:dispMatches):Math.round(mAnim)}</div><div className="small">{hasLiveStats?('Total games this season (stats.cc)'+(linked.favOp?' · ★ '+linked.favOp:'')):'Manual profile value'}</div></div>
   </section>
 
   <section className="grid g2 mt16">
@@ -467,7 +467,7 @@ function Training(){
 function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profile)=>void}){
  const [platform,setPlatform]=useState('pc'); const [uname,setUname]=useState(profile.name||'')
  const [busy,setBusy]=useState(false); const [refreshing,setRefreshing]=useState(false)
- const [result,setResult]=useState<any>(null); const [summary,setSummary]=useState<any>(null); const [err,setErr]=useState('')
+ const [result,setResult]=useState<any>(null); const [summary,setSummary]=useState<any>(null); const [opsList,setOpsList]=useState<any[]>([]); const [err,setErr]=useState('')
  const [rankMap,setRankMap]=useState<any>(()=>load('sh_rankmap',null))
  const [linked,setLinked]=useState<any>(()=>load('sh_linked',null))
  useEffect(()=>save('sh_linked',linked),[linked])
@@ -523,12 +523,52 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
    let winRate: number|null = null
    if(wins!==null && losses!==null && (wins+losses)>0) winRate = wins/(wins+losses)*100
    else { const w=num(modeRec.wr ?? modeRec.win_rate ?? modeRec.winRate); if(w!==null) winRate = w<=1 ? w*100 : w }
+   const soloAll = data?.ranked_solo_season_records || data?.rankedSoloSeasonRecords || {}
+   let soloSeason = (currentSeason && soloAll[currentSeason]) ? currentSeason : (season && soloAll[season] ? season : null)
+   if(!soloSeason){ const sk=Object.keys(soloAll||{}); if(sk.length) soloSeason=sk.slice().sort()[sk.length-1] }
+   const soloRec:any = soloSeason ? soloAll[soloSeason] : null
+   const soloRankSlug = soloRec?.rank || null
+   // Total games this season = sum of matches across every mode record for the season (fallback flex+solo wins/losses)
+   let totalGames:number|null = null
+   { const allModes = seasonModesAll[curSeason] || seasonModesAll[season] || {}
+     let tot=0, seen=false
+     Object.values(allModes).forEach((m:any)=>{ const mm=num(m?.matches ?? m?.games ?? (num(m?.wins)!==null&&num(m?.losses)!==null?num(m.wins)+num(m.losses):null)); if(mm!==null){seen=true; tot+=mm} })
+     if(seen) totalGames=tot }
    const rankSlug = curRec?.rank || (season? rankedAll[season]?.rank : null)
    const peakSlug = curRec?.max_rank || data?.peak_rank || data?.max_rank
    return { season: curSeason, curRec, modeRec, modeKey, kills, deaths, wins, losses, matchesN, kd, winRate,
      rankName: rankDisplay(rankSlug,cache), rankSlug: rankSlug||null,
      peakName: rankDisplay(peakSlug,cache), rankPoints: curRec?.rank_points ?? null,
-     abandons: num(modeRec.abandons ?? sum?.abandons), draws: num(modeRec.draws ?? sum?.draws) }
+     abandons: num(modeRec.abandons ?? sum?.abandons), draws: num(modeRec.draws ?? sum?.draws),
+     soloRankName: rankDisplay(soloRankSlug,cache), soloRankSlug, soloPeakName: rankDisplay(soloRec?.max_rank,cache), soloRP: soloRec?.rank_points ?? null, soloSeason,
+     totalGames }
+ }
+ const opDisplayName = (slug:any,cache:any)=>{
+   if(!slug||typeof slug!=='string') return '—'
+   const ops = cache?.operators || {}
+   const ent = Array.isArray(ops)? ops.find((x:any)=>(x.slug||x.id||x.key)===slug) : ops[slug]
+   const disp = ent?.display || ent?.name || ent?.title
+   if(disp) return String(disp)
+   const local:any = (OPERATORS||[]).find((o:any)=>o.id===slug)
+   if(local?.name) return local.name
+   return slug.split('-').map((p:string)=>p.charAt(0).toUpperCase()+p.slice(1)).join(' ')
+ }
+ const fetchOps = async(pid:string, season:string|null)=>{
+   if(!pid) return []
+   try{
+     const q = season ? ('?season='+encodeURIComponent(season)) : ''
+     const r=await fetch(STATSCC_BASE+'/v2/profiles/'+pid+'/operators'+q,{headers:headers()})
+     if(r.ok){ const j=await r.json(); return Array.isArray(j)? j : (j?.operators||j?.data||[]) }
+   }catch{}
+   return []
+ }
+ const topOpsFrom = (list:any[], cache:any)=>{
+   if(!Array.isArray(list)||!list.length) return []
+   const score=(o:any)=> num(o.rounds_played) ?? ((num(o.wins)??0)+(num(o.losses)??0))
+   return list.slice().sort((a,b)=>score(b)-score(a)).slice(0,5).map(o=>{
+     const k=num(o.kills), d=num(o.deaths)
+     return { slug:o.operator, name:opDisplayName(o.operator,cache), rounds:num(o.rounds_played)??((num(o.wins)??0)+(num(o.losses)??0)), wins:num(o.wins), losses:num(o.losses), kills:k, deaths:d, kd:(k!==null&&d!==null&&d>0)?Number((k/d).toFixed(2)):null }
+   })
  }
  const fetchSummaryWide = async(pid:string)=>{
    if(!pid) return null
@@ -542,11 +582,11 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
      rank: st.rankSlug? st.rankName : undefined, kd: st.kd!==null?Number(st.kd.toFixed(2)):undefined,
      winrate: st.winRate!==null?Number(st.winRate.toFixed(1)):undefined,
      matches: st.matchesN!==null?st.matchesN:undefined, level: data?.level??undefined,
-     peak: st.peakName!=='—'?st.peakName:undefined, season: st.season||undefined, rp: st.rankPoints??undefined})
+     peak: st.peakName!=='—'?st.peakName:undefined, season: st.season||undefined, rp: st.rankPoints??undefined, soloRank: st.soloRankSlug?st.soloRankName:undefined, soloPeak: st.soloRankSlug?st.soloPeakName:undefined, soloRP: st.soloRP??undefined, totalGames: st.totalGames??undefined})
    return st
  }
  const lookup = async()=>{
-   setErr(''); setResult(null); setSummary(null);
+   setErr(''); setResult(null); setSummary(null); setOpsList([]);
    if(!ACTIVE_KEY){ setErr('not_configured'); return }
    if(!uname.trim()){ setErr('Enter a username first.'); return }
    setBusy(true)
@@ -561,6 +601,8 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
        let s:any=null
        if(pid){ s = await fetchSummaryWide(pid); if(s) setSummary(s) }
        const st = doLink(data,s,cache)
+       const ol = await fetchOps(pid, st.season)
+       if(ol.length){ setOpsList(ol); const tops=topOpsFrom(ol,cache); if(tops.length){ const fav=tops[0]; setLinked((prev:any)=>prev?{...prev, favOp:fav.name, favOpSlug:fav.slug, favRounds:fav.rounds, topOps:tops}:prev) } }
        if(!st.rankSlug && st.kd===null){ setErr('Profile found (Level '+(data?.level??'—')+'), but this season has no ranked record yet — rank/K-D will show "—" until ranked matches are recorded. Try Fetch latest after playing ranked.') }
      }
      else if(res.status===429){ setErr('Rate limited — wait a few seconds and try again.') }
@@ -578,7 +620,9 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
      if(res.ok){ const data=await res.json(); setResult(data); toast('Latest stats fetched ✓')
        const pid = data?.id || data?.user_id || result.id || result.user_id
        let s:any=null; if(pid){ s = await fetchSummaryWide(pid); if(s) setSummary(s) }
-       doLink(data,s,cache)
+       const st2 = doLink(data,s,cache)
+       const ol = await fetchOps(pid, st2.season)
+       if(ol.length){ setOpsList(ol); const tops=topOpsFrom(ol,cache); if(tops.length){ const fav=tops[0]; setLinked((prev:any)=>prev?{...prev, favOp:fav.name, favOpSlug:fav.slug, favRounds:fav.rounds, topOps:tops}:prev) } }
      } else toast('Refresh failed ('+res.status+') — showing last fetched data')
    }catch{ toast('Refresh failed — check connection') }
    finally{ setRefreshing(false) }
@@ -587,6 +631,7 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
  const kills = st?.kills ?? null, deaths = st?.deaths ?? null, wins = st?.wins ?? null, losses = st?.losses ?? null
  const matchesN = st?.matchesN ?? null, kd = st?.kd ?? null, winRate = st?.winRate ?? null
  const rankName = st?.rankName || '—', peakName = st?.peakName || '—'
+ const tops = result ? topOpsFrom(opsList, rankMap) : []
  const applyToProfile = ()=>{
    if(!result) return
    setProfile({...profile,
@@ -629,15 +674,22 @@ function PlayerLookup({profile,setProfile}:{profile:Profile;setProfile:(p:Profil
    {result && <div>
      <div className="row" style={{justifyContent:'space-between'}}><div><h3 style={{fontSize:26,margin:0}}>{result.username||uname}</h3><div className="small">{platform.toUpperCase()} · Level {result.level ?? '—'} · Headshot % {result.hs!==undefined&&result.hs!==null?Number(result.hs).toFixed(1)+'%':'—'}{result.is_cheating_banned?' · ⚠ banned per source':result.is_cheating_flagged?' · ⚠ flagged per source':''}</div></div><span className="pill">LIVE · stats.cc</span></div>
      <div className="grid g3" style={{marginTop:12}}>
-       <div className="card pad12"><div className="label">Current rank</div><b style={{fontSize:20}}>{rankName}</b><div className="small">Peak: {peakName}{st?.rankPoints!==null&&st?.rankPoints!==undefined?' · '+st.rankPoints+' RP':''}{st?.season?' · '+st.season:''}</div></div>
+       <div className="card pad12"><div className="label">Flex rank (Ranked)</div><b style={{fontSize:20}}>{st?.rankSlug?rankName:'—'}</b><div className="small">Peak: {peakName}{st?.rankPoints!==null&&st?.rankPoints!==undefined?' · '+st.rankPoints+' RP':''}{st?.season?' · '+st.season:''}</div></div>
+       <div className="card pad12"><div className="label">Solo/Duo rank</div><b style={{fontSize:20}}>{st?.soloRankSlug?st.soloRankName:'—'}</b><div className="small">{st?.soloRankSlug?('Peak: '+(st.soloPeakName||'—')+(st.soloRP!==null&&st.soloRP!==undefined?' · '+st.soloRP+' RP':'')):'No Solo/Duo ranked record this season'}</div></div>
        <div className="card pad12"><div className="label">Ranked K/D</div><b style={{fontSize:24}}>{kd!==null?kd.toFixed(2):'—'}</b><div className="small">{kills!==null?kills+' kills':'kills —'} / {deaths!==null?deaths+' deaths':'deaths —'}</div></div>
        <div className="card pad12"><div className="label">Win rate</div><b style={{fontSize:24}}>{winRate!==null?winRate.toFixed(1)+'%':'—'}</b><div className="small">{wins!==null?wins+'W':'—W'} · {losses!==null?losses+'L':'—L'}</div></div>
-       <div className="card pad12"><div className="label">Matches</div><b style={{fontSize:22}}>{matchesN!==null?matchesN:'—'}</b></div>
+       <div className="card pad12"><div className="label">Flex matches</div><b style={{fontSize:22}}>{matchesN!==null?matchesN:'—'}</b></div>
+       <div className="card pad12"><div className="label">Total games (all modes, season)</div><b style={{fontSize:22}}>{st?.totalGames!==null&&st?.totalGames!==undefined?st.totalGames:'—'}</b><div className="small">Ranked flex + solo + other modes this season</div></div>
        <div className="card pad12"><div className="label">Win streak</div><b style={{fontSize:22}}>{summary?.streak!==undefined&&summary?.streak!==null?summary.streak:'—'}</b><div className="small">Current run (ranked window)</div></div>
        <div className="card pad12"><div className="label">RP change (window)</div><b style={{fontSize:22}}>{summary?.rank_points_delta!==undefined&&summary?.rank_points_delta!==null?((summary.rank_points_delta>0?'+':'')+summary.rank_points_delta):'—'}</b></div>
        <div className="card pad12"><div className="label">Abandons</div><b>{st?.abandons!==undefined&&st?.abandons!==null?st.abandons:'—'}</b></div>
        <div className="card pad12"><div className="label">Draws</div><b>{st?.draws!==undefined&&st?.draws!==null?st.draws:'—'}</b></div>
        <div className="card pad12"><div className="label">Last played</div><b style={{fontSize:15}}>{result.last_played_at?new Date(result.last_played_at).toLocaleString():'—'}</b></div>
+     </div>
+     <div className="card pad12" style={{marginTop:12}}>
+       <div className="label">Favourite operators — overall (most rounds this season)</div>
+       {tops.length ? <div style={{marginTop:8}}>{tops.map((o:any,i:number)=><div key={o.slug||i} className="row" style={{justifyContent:'space-between',padding:'6px 0',borderBottom:'1px solid #ffffff14'}}><span><b style={{color:i===0?'#ffb347':'#fff'}}>{i===0?'★ ':''}{o.name}</b> <span className="small">· {o.rounds} rounds{o.wins!==null&&o.losses!==null?' · '+o.wins+'W–'+o.losses+'L':''}{o.kd!==null?' · K/D '+o.kd:''}</span></span>{i===0&&<span className="pill">FAVOURITE</span>}</div>)}</div>
+       : <p className="small" style={{marginTop:6}}>No per-operator stats returned for this season yet — favourite will appear here once ranked matches are recorded. Overall = season across every playlist; it is never guessed.</p>}
      </div>
      <p className="small" style={{marginTop:10}}>Source: stats.cc Siege API (Ubisoft data) · fetched {fetchedAt}{summary?' · season-wide ranked totals':''}. Rank/K-D/win-rate come from this season's ranked record — not a 24-hour window. Only fields the service returned are shown — missing values stay “—”, never guessed. {result.updated_at?('Profile updated '+new Date(result.updated_at).toLocaleString()):''}</p>
      <div className="row" style={{marginTop:8}}>
@@ -775,7 +827,7 @@ function App(){
  return <div className="layout">
   <aside className="side sidenav"><div className="brandwrap"><div className="brand">SIEGE<b>HUB</b></div><div className="tag">RAINBOW SIX COMPANION</div></div>
    {NAV.map(([k,ic,l])=><button key={k} className={page===k?'navbtn active':'navbtn'} onClick={()=>setPage(k)}><span>{ic}</span>{l}</button>)}
-   <div className="playerbox" style={{marginTop:'auto'}}><div className="card pad12"><div className="label">Player</div><b>{profile.name}</b><div className="small">{(()=>{const l=load('sh_linked',null); return (l&&l.live)?(l.rank||profile.rank)+' · K/D '+(l.kd??profile.kd):profile.rank+' · K/D '+profile.kd})()}</div>
+   <div className="playerbox" style={{marginTop:'auto'}}><div className="card pad12"><div className="label">Player</div><b>{profile.name}</b><div className="small">{(()=>{const l=load('sh_linked',null); return (l&&l.live)?(l.rank||profile.rank)+' · K/D '+(l.kd??profile.kd)+(l.favOp?' · ★ '+l.favOp:''):profile.rank+' · K/D '+profile.kd})()}</div>
    <div className="small" style={{marginTop:6}}>● {(()=>{const l=load('sh_linked',null); return l&&l.live?('Live linked: '+l.username+' · real stats.cc data'):'Not linked — manual profile · Saved locally'})()}</div></div></div>
   </aside>
   <main className="main">
